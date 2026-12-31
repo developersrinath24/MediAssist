@@ -7,3 +7,14 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     command: ["php", "backend/spark", "serve", "--host", "0.0.0.0", "--port", "8080"]
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: mediassist
+      MYSQL_USER: mediassist
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the root .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the root .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+volumes:
+  mysql_data:
