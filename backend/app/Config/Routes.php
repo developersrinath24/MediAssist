@@ -29,7 +29,23 @@ $routes->group('admin', [
     'filter' => 'auth:admin',
 ], static function ($routes) {
 
-    $routes->get('/', 'DashboardController::admin');
+    // Dashboard
+    $routes->get(
+        '/',
+        'DashboardController::admin'
+    );
+
+    // User management
+    $routes->get(
+        'users',
+        'Admin\UserController::index'
+    );
+
+    // AJAX user listing
+    $routes->get(
+        'users/data',
+        'Admin\UserController::data'
+    );
 
 });
 
