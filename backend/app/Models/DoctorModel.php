@@ -47,7 +47,7 @@ class DoctorModel extends Model
             'required|is_natural|less_than_equal_to[100]',
 
         'consultation_fee' =>
-            'required|decimal|greater_than[0]|less_than[100000000]',
+            'required|regex_match[/\A[0-9]{1,8}(?:\.[0-9]{1,2})?\z/]|greater_than[0]',
 
         'currency' => 'required|in_list[INR]',
 

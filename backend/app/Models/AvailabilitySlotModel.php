@@ -52,6 +52,36 @@ class AvailabilitySlotModel extends Model
             'required|in_list[available,held,booked,blocked]',
     ];
 
+    public function validate($row): bool
+    {
+        if ($this->skipValidation) {
+            return true;
+        }
+
+        if (!parent::validate($row)) {
+            return false;
+        }
+
+        // Time changes must supply both UTC boundaries. Status-only updates are valid.
+        $data = (array) $row;
+        if (!array_key_exists('start_time', $data) && !array_key_exists('end_time', $data)) {
+            return true;
+        }
+
+        $start = $data['start_time'] ?? '';
+        $end = $data['end_time'] ?? '';
+        if (strlen($start) !== 19 || strlen($end) !== 19 || $start >= $end) {
+            $this->validation->setError(
+                'end_time',
+                'Provide both times in Y-m-d H:i:s format with the end after the start.'
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
     public function hasOverlap(
         int $doctorId,
         string $startTime,
