@@ -162,6 +162,16 @@
                 </button>
 
             </form>
+            <div class="text-end mb-3">
+
+                <a href="<?= esc(site_url('forgot-password'), 'attr') ?>"
+                class="text-decoration-none">
+
+                    Forgot password?
+
+                </a>
+
+            </div>
 
             <p class="text-center mt-4 mb-0">
 

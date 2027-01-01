@@ -42,11 +42,16 @@ class AuthFilter implements FilterInterface
         $userModel = new UserModel();
 
         $user = $userModel
-            ->select('id, name, email, role, status')
+            ->select('id, name, email, role, status, session_version')
             ->find($userId);
 
         // Reject inactive or deleted accounts.
-        if (!$user || $user['status'] !== 'active') {
+        if (
+            !$user ||
+            $user['status'] !== 'active' ||
+            (int) $session->get('session_version')
+                !== (int) $user['session_version']
+        ) {
             $session->destroy();
 
             return redirect()->to('/login');

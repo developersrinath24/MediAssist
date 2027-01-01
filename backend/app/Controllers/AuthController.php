@@ -123,9 +123,10 @@ class AuthController extends BaseController
         // Store only the required authentication information.
         $now = time();
         $session->set([
-            'user_id'       => (int) $user['id'],
-            'login_at'      => $now,
-            'last_activity' => $now,
+            'user_id'         => (int) $user['id'],
+            'login_at'        => $now,
+            'last_activity'   => $now,
+            'session_version' => (int) $user['session_version'],
         ]);
 
         return redirect()->to('/dashboard')

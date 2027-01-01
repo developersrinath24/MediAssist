@@ -50,3 +50,25 @@ $routes->group('patient', [
     $routes->get('/', 'DashboardController::patient');
 
 });
+
+// Forgot password
+$routes->get(
+    'forgot-password',
+    'PasswordController::forgot'
+);
+
+$routes->post(
+    'forgot-password',
+    'PasswordController::sendResetLink'
+);
+
+// Reset password
+$routes->get(
+    'reset-password',
+    'PasswordController::reset'
+);
+
+$routes->post(
+    'reset-password',
+    'PasswordController::updatePassword'
+);
