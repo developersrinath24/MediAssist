@@ -16,7 +16,13 @@ class UserModel extends Model
 
     protected $allowedFields = [
         'name',
+        'first_name',
+        'last_name',
         'email',
+        'dob',
+        'gender',
+        'profile_picture',
+        'address',
         'password_hash',
         'role',
         'status',
@@ -31,12 +37,29 @@ class UserModel extends Model
 
     // Validation
     protected $validationRules = [
-        'id'            => 'permit_empty|is_natural_no_zero',
-        'name'          => 'required|min_length[2]|max_length[150]',
-        'email'         => 'required|valid_email|max_length[191]|is_unique[users.email,id,{id}]',
+        'id' => 'permit_empty|is_natural_no_zero',
+
+        'name' => 'required|min_length[2]|max_length[150]',
+
+        'first_name' => 'permit_empty|max_length[75]',
+
+        'last_name' => 'permit_empty|max_length[75]',
+
+        'email' => 'required|valid_email|max_length[191]|is_unique[users.email,id,{id}]',
+
+        'dob' => 'permit_empty|valid_date[Y-m-d]',
+
+        'gender' => 'permit_empty|in_list[male,female,other]',
+
+        'profile_picture' => 'permit_empty|max_length[255]',
+
+        'address' => 'permit_empty|max_length[500]',
+
         'password_hash' => 'required|max_length[255]',
-        'role'          => 'in_list[admin,doctor,staff,patient]',
-        'status'        => 'in_list[active,inactive]',
+
+        'role' => 'in_list[admin,doctor,staff,patient]',
+
+        'status' => 'in_list[active,inactive]',
     ];
 
     protected $skipValidation = false;
