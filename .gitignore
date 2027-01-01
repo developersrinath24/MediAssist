@@ -5,6 +5,9 @@
 
 # Generated export files
 /backend/writable/exports/
+/mediassist_users_*.xlsx
+/mediassist_users_*.pdf
+/mediassist_users_*.zip
 
 # mPDF temporary files and font cache
 /backend/writable/mpdf/

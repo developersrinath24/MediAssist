@@ -27,7 +27,14 @@ $(function () {
 
     }
 
+    function disableExports() {
+        $('#exportExcel, #exportPdf')
+            .removeAttr('href').addClass('disabled').attr('aria-disabled', 'true');
+    }
+
     function loadUsers() {
+        clearTimeout(searchTimer);
+        const filters = getFilters();
 
         // Cancel any previous unfinished request.
         if (currentRequest) {
@@ -36,8 +43,7 @@ $(function () {
 
         $('#loading').removeClass('d-none');
 
-        $('#exportExcel, #exportPdf')
-    .prop('disabled', true);
+        disableExports();
 
         $('#errorMessage').addClass('d-none');
 
@@ -55,7 +61,7 @@ $(function () {
 
             method: 'GET',
 
-            data: getFilters(),
+            data: filters,
 
             dataType: 'json',
 
@@ -76,8 +82,13 @@ $(function () {
 
                 updateSortIcons();
 
-                $('#exportExcel, #exportPdf')
-    .prop('disabled', false);
+                // Use exactly the filters that produced the displayed rows.
+                const params = new URLSearchParams(filters);
+                params.delete('page');
+                params.delete('per_page');
+                $('#exportExcel').attr('href', config.excelUrl + '?' + params);
+                $('#exportPdf').attr('href', config.pdfUrl + '?' + params);
+                $('#exportExcel, #exportPdf').removeClass('disabled').removeAttr('aria-disabled');
 
             },
 
@@ -422,6 +433,10 @@ $(function () {
     $('#search').on('input', function () {
 
         clearTimeout(searchTimer);
+        if (currentRequest) {
+            currentRequest.abort();
+        }
+        disableExports();
 
         searchTimer = setTimeout(function () {
 
@@ -490,38 +505,6 @@ $(function () {
         sortOrder = 'desc';
 
         loadUsers();
-
-    });
-
-    function exportUsers(format) {
-
-        const filters = getFilters();
-
-        // Include every matching record.
-        delete filters.page;
-        delete filters.per_page;
-
-        const params = new URLSearchParams(filters);
-
-        const exportUrl = format === 'excel'
-            ? config.excelUrl
-            : config.pdfUrl;
-
-        const downloadUrl =
-            exportUrl + '?' + params.toString();
-
-        window.location.href = downloadUrl;
-    }
-
-    $('#exportExcel').on('click', function () {
-
-        exportUsers('excel');
-
-    });
-
-    $('#exportPdf').on('click', function () {
-
-        exportUsers('pdf');
 
     });
 

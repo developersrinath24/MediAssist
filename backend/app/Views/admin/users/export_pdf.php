@@ -112,7 +112,7 @@
 
         <strong>Search:</strong>
 
-        <?= esc($filters['search'] ?: 'All') ?>
+        <?= esc($filters['search'] === '' ? 'All' : $filters['search']) ?>
 
         &nbsp;&nbsp; | &nbsp;&nbsp;
 

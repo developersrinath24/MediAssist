@@ -272,21 +272,10 @@
 
                 <div class="d-flex flex-wrap gap-2">
 
-                    <button type="button"
-                            id="exportExcel"
-                            class="btn btn-outline-success">
-
-                        Export Excel
-
-                    </button>
-
-                    <button type="button"
-                            id="exportPdf"
-                            class="btn btn-outline-danger">
-
-                        Export PDF
-
-                    </button>
+                    <a id="exportExcel" class="btn btn-outline-success disabled"
+                       aria-disabled="true" download>Export Excel</a>
+                    <a id="exportPdf" class="btn btn-outline-danger disabled"
+                       aria-disabled="true" download>Export PDF</a>
 
                 </div>
 
