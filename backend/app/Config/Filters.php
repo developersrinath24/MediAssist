@@ -35,6 +35,7 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
         'auth' => \App\Filters\AuthFilter::class,
+        'apiAuth' => \App\Filters\ApiAuthFilter::class,
     ];
 
     /**
@@ -73,13 +74,13 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            // 'honeypot',
-            'csrf',
-            // 'invalidchars',
+            'csrf' => [
+                'except' => [
+                    'api/v1/auth/login',
+                ],
+            ],
         ],
         'after' => [
-            // 'honeypot',
-            // 'secureheaders',
         ],
     ];
 

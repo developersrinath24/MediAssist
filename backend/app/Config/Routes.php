@@ -143,3 +143,24 @@ $routes->post(
     'PasswordController::updatePassword'
 );
 
+// REST API - Version 1
+
+$routes->group('api/v1', [
+    'namespace' => 'App\Controllers\Api\V1',
+], static function ($routes) {
+
+    // Public authentication endpoint.
+    $routes->post(
+        'auth/login',
+        'AuthController::login'
+    );
+
+    // Protected authentication endpoint.
+    $routes->get(
+        'auth/me',
+        'AuthController::me',
+        [
+            'filter' => 'apiAuth',
+        ]
+    );
+});
