@@ -121,9 +121,11 @@ class AuthController extends BaseController
         $session->regenerate(true);
 
         // Store only the required authentication information.
+        $now = time();
         $session->set([
-            'user_id'  => (int) $user['id'],
-            'login_at' => time(),
+            'user_id'       => (int) $user['id'],
+            'login_at'      => $now,
+            'last_activity' => $now,
         ]);
 
         return redirect()->to('/dashboard')
@@ -294,9 +296,9 @@ class AuthController extends BaseController
             );
         }
 
-        return redirect()->to('/register')
+        return redirect()->to('/login')
             ->withCookies()
-            ->with('success', 'Registration successful!');
+            ->with('success', 'Registration successful! Please log in.');
     }
 
     public function checkEmail()

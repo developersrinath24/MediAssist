@@ -22,6 +22,16 @@ class AuthFilter implements FilterInterface
                 ->with('error', 'Please log in to continue.');
         }
 
+        // Enforce inactivity on the server even before session garbage collection.
+        $timeout = config('Session')->expiration;
+        $lastActivity = $session->get('last_activity') ?? $session->get('login_at');
+
+        if (!$lastActivity || ($timeout > 0 && time() - $lastActivity >= $timeout)) {
+            $session->destroy();
+
+            return redirect()->to('/login');
+        }
+
         $userModel = new UserModel();
 
         $user = $userModel
@@ -36,6 +46,7 @@ class AuthFilter implements FilterInterface
 
         // Refresh current user information on protected requests.
         $session->set([
+            'last_activity' => time(),
             'user_name'  => $user['name'],
             'user_email' => $user['email'],
             'user_role'  => $user['role'],
