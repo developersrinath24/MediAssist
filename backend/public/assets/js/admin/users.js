@@ -81,13 +81,7 @@ $(function () {
                     return;
                 }
 
-                if (
-                    xhr.status === 401 ||
-                    (
-                        xhr.status === 200 &&
-                        status === 'parsererror'
-                    )
-                ) {
+                if (xhr.status === 401) {
                     window.location.href = config.loginUrl;
                     return;
                 }
