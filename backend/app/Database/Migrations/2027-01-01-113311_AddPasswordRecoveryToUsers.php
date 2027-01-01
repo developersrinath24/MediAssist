@@ -27,17 +27,13 @@ class AddPasswordRecoveryToUsers extends Migration
             ],
         ]);
 
-        $this->db->query(
-            'CREATE UNIQUE INDEX users_reset_token_unique
-             ON users (reset_token_hash)'
-        );
+        $this->forge->addUniqueKey('reset_token_hash', 'users_reset_token_unique');
+        $this->forge->processIndexes('users');
     }
 
     public function down()
     {
-        $this->db->query(
-            'DROP INDEX users_reset_token_unique ON users'
-        );
+        $this->forge->dropKey('users', 'users_reset_token_unique', false);
 
         $this->forge->dropColumn('users', [
             'reset_token_hash',

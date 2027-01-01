@@ -2,7 +2,6 @@
 
 namespace Config;
 
-use CodeIgniter\Debug\Toolbar\Collectors\Database;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Exceptions\FrameworkException;
 use CodeIgniter\HotReloader\HotReloader;
@@ -39,20 +38,10 @@ Events::on('pre_system', static function (): void {
         ob_start(static fn ($buffer) => $buffer);
     }
 
-    /*
-     * --------------------------------------------------------------------
-     * Debug Toolbar Listeners.
-     * --------------------------------------------------------------------
-     * If you delete, they will no longer be collected.
-     */
-    if (CI_DEBUG && ! is_cli()) {
-        Events::on('DBQuery', Database::class . '::collect');
-        service('toolbar')->respond();
-        // Hot Reload route - for framework use on the hot reloader.
-        if (ENVIRONMENT === 'development') {
-            service('routes')->get('__hot-reload', static function (): void {
-                (new HotReloader())->run();
-            });
-        }
+    // Keep hot reload independent of the disabled debug toolbar.
+    if (CI_DEBUG && ! is_cli() && ENVIRONMENT === 'development') {
+        service('routes')->get('__hot-reload', static function (): void {
+            (new HotReloader())->run();
+        });
     }
 });
