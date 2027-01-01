@@ -67,6 +67,10 @@
                 </div>
             <?php endif; ?>
 
+            <?php if ($error = session()->getFlashdata('error')): ?>
+                <div class="alert alert-danger"><?= esc($error) ?></div>
+            <?php endif; ?>
+
             <?php if (!empty($errors)): ?>
                 <div class="alert alert-danger">
                     <ul class="mb-0">
@@ -270,8 +274,13 @@ $(function () {
     let checkingEmail = false;
     let checkedEmail = '';
     let emailAvailable = null;
+    let emailTimer;
+    let submitPending = false;
 
     email.on('input', function () {
+        clearTimeout(emailTimer);
+        submitPending = false;
+        emailTimer = setTimeout(checkEmail, 500);
         checkedEmail = '';
         emailAvailable = null;
 
@@ -283,14 +292,14 @@ $(function () {
     });
 
     function checkEmail() {
+        clearTimeout(emailTimer);
         const value = email.val().trim();
 
-        if (!value || !email[0].checkValidity() || checkingEmail) {
+        if (!value || value === checkedEmail || !email[0].checkValidity() || checkingEmail) {
             return;
         }
 
         checkingEmail = true;
-        button.prop('disabled', true);
 
         const requestData = {
             email: value
@@ -336,6 +345,7 @@ $(function () {
             },
 
             error: function () {
+                submitPending = false;
                 $('#emailMessage')
                     .attr('class', 'text-danger')
                     .text('Email check failed. Refresh and try again.');
@@ -343,16 +353,25 @@ $(function () {
 
             complete: function () {
                 checkingEmail = false;
-                button.prop('disabled', false);
 
                 if (email.val().trim() !== value) {
                     checkEmail();
+                } else if (submitPending) {
+                    submitPending = false;
+                    form[0].requestSubmit();
                 }
             }
         });
     }
 
     form.on('submit', function (event) {
+        clearTimeout(emailTimer);
+        // Wait for the refreshed CSRF token before posting the form.
+        if (checkingEmail) {
+            event.preventDefault();
+            submitPending = true;
+            return;
+        }
 
         const errors = [];
 
@@ -386,10 +405,6 @@ $(function () {
 
         if (isNaN(dob.getTime()) || age < 18) {
             errors.push('You must be at least 18 years old.');
-        }
-
-        if (checkingEmail) {
-            errors.push('Please wait for the email check.');
         }
 
         if (

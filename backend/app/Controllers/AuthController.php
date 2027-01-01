@@ -98,9 +98,9 @@ class AuthController extends BaseController
             );
         }
 
-        if (strlen($data['password']) > 72) {
+        if (str_contains($data['password'], "\0") || strlen($data['password']) > 72) {
             return $this->registrationError(
-                ['password' => 'Password must not exceed 72 bytes.'],
+                ['password' => 'Password must be at most 72 bytes and contain no null bytes.'],
                 $data
             );
         }
@@ -175,6 +175,7 @@ class AuthController extends BaseController
         }
 
         return redirect()->to('/register')
+            ->withCookies()
             ->with('success', 'Registration successful!');
     }
 
@@ -186,8 +187,9 @@ class AuthController extends BaseController
             ? strtolower(trim($email))
             : '';
 
-        $valid = filter_var($email, FILTER_VALIDATE_EMAIL)
-            && strlen($email) <= 191;
+        $valid = $this->validateData(['email' => $email], [
+            'email' => 'required|valid_email|max_length[191]',
+        ]);
 
         $available = $valid
             && (new UserModel())
