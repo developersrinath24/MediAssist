@@ -25,6 +25,7 @@
         .dashboard-card {
             border: none;
             border-radius: 18px;
+            overflow-wrap: anywhere;
         }
     </style>
 </head>
@@ -71,13 +72,13 @@
 
         <div class="card-body p-4 p-md-5">
 
-            <h3 class="mb-3">
+            <h1 class="h3 mb-3">
                 <?= esc($title) ?>
-            </h3>
+            </h1>
 
-            <h5>
+            <p class="h5">
                 Welcome, <?= esc($name) ?>!
-            </h5>
+            </p>
 
             <p class="text-muted">
                 <?= esc($description) ?>
@@ -140,7 +141,7 @@
             'doctor', 'staff' => [
                 [
                     'title' => 'Availability',
-                    'description' => 'Manage consultation time slots.',
+                    'description' => $role === 'doctor' ? 'Publish times and manage your schedule.' : 'Only doctors can change their schedules.',
                 ],
                 [
                     'title' => 'Appointments',
@@ -154,7 +155,7 @@
 
             'patient' => [
                 [
-                    'title' => 'Book Consultation',
+                    'title' => 'Find a Doctor',
                     'description' => 'Browse available consultation slots.',
                 ],
                 [
@@ -182,9 +183,9 @@
 
                         <div class="card-body p-4">
 
-                            <h5 class="brand">
+                            <h2 class="h5 brand">
                                 <?= esc($feature['title']) ?>
-                            </h5>
+                            </h2>
 
                             <p class="text-muted">
                                 <?= esc($feature['description']) ?>
@@ -202,7 +203,11 @@
 
                                 </a>
 
-                            <?php else: ?>
+                            <?php elseif ($role === 'doctor' && $feature['title'] === 'Availability'): ?>
+                                <a href="<?= esc(site_url('doctor/availability'), 'attr') ?>" class="btn btn-outline-success">Manage availability</a>
+                            <?php elseif ($role === 'patient' && $feature['title'] === 'Find a Doctor'): ?>
+                                <a href="<?= esc(site_url('patient/doctors'), 'attr') ?>" class="btn btn-outline-success">Browse doctors</a>
+                            <?php elseif ($role !== 'staff' || $feature['title'] !== 'Availability'): ?>
 
                                 <span class="badge text-bg-light">
                                     Coming soon

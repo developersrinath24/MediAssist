@@ -37,17 +37,16 @@ class DashboardController extends BaseController
 
     public function doctor()
     {
-        return $this->renderDashboard(
-            'Doctor & Staff Dashboard',
-            'Manage availability and patient consultations.'
-        );
+        return session('user_role') === 'doctor'
+            ? $this->renderDashboard('Doctor Dashboard', 'Publish availability and review your daily schedule.')
+            : $this->renderDashboard('Staff Dashboard', 'Doctors manage their own consultation schedules.');
     }
 
     public function patient()
     {
         return $this->renderDashboard(
             'Patient Dashboard',
-            'Book consultations and manage your appointments.'
+            'Browse doctors and check available consultation times.'
         );
     }
 

@@ -47,6 +47,7 @@ class ApiAuthFilter implements FilterInterface
                 ->setHeader('Cache-Control', 'no-store')
                 ->setJSON([
                     'success' => false,
+                    'code' => 'FORBIDDEN',
                     'message' => 'Access denied.',
                 ]);
         }
@@ -62,6 +63,7 @@ class ApiAuthFilter implements FilterInterface
             ->setHeader('Cache-Control', 'no-store')
             ->setJSON([
                 'success' => false,
+                'code' => 'UNAUTHENTICATED',
                 'message' => 'Invalid or expired access token.',
             ]);
     }
