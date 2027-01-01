@@ -18,6 +18,7 @@ class JwtService
     private Jwt $config;
 
     private ?array $currentUser = null;
+    private ?string $currentFamilyId = null;
 
     public function __construct()
     {
@@ -41,18 +42,35 @@ class JwtService
         }
     }
 
-    public function issueTokens(array $user): array
+   public function issueTokens(array $user): array
     {
+        return $this->createTokenPair(
+            $user,
+            bin2hex(random_bytes(16)),
+            time() + $this->config->refreshTTL
+        );
+    }
+
+    private function createTokenPair(
+        array $user,
+        string $familyId,
+        int $refreshExpiresAt
+    ): array {
         $now = time();
 
-        $familyId = bin2hex(random_bytes(16));
+        if ($refreshExpiresAt <= $now) {
+            throw new RuntimeException(
+                'The refresh session has expired.'
+            );
+        }
 
         $refreshToken = bin2hex(random_bytes(64));
 
         $accessToken = $this->generateAccessToken(
             $user,
             $familyId,
-            $now
+            $now,
+            $refreshExpiresAt
         );
 
         $refreshTokenModel = new RefreshTokenModel();
@@ -64,7 +82,7 @@ class JwtService
             'session_version' => (int) $user['session_version'],
             'expires_at'      => gmdate(
                 'Y-m-d H:i:s',
-                $now + $this->config->refreshTTL
+                $refreshExpiresAt
             ),
         ]);
 
@@ -75,18 +93,22 @@ class JwtService
         }
 
         return [
-            'token_type'         => 'Bearer',
-            'access_token'       => $accessToken,
-            'expires_in'         => $this->config->accessTTL,
-            'refresh_token'      => $refreshToken,
-            'refresh_expires_in' => $this->config->refreshTTL,
+            'token_type'    => 'Bearer',
+            'access_token'  => $accessToken,
+            'expires_in'    => min(
+                $this->config->accessTTL,
+                $refreshExpiresAt - $now
+            ),
+            'refresh_token' => $refreshToken,
+            'refresh_expires_in' => $refreshExpiresAt - $now,
         ];
     }
 
     private function generateAccessToken(
         array $user,
         string $familyId,
-        int $now
+        int $now,
+        int $refreshExpiresAt
     ): string {
         $payload = [
             'iss' => $this->config->issuer,
@@ -99,7 +121,10 @@ class JwtService
 
             'nbf' => $now,
 
-            'exp' => $now + $this->config->accessTTL,
+            'exp' => min(
+                $now + $this->config->accessTTL,
+                $refreshExpiresAt
+            ),
 
             'jti' => bin2hex(random_bytes(16)),
 
@@ -159,6 +184,8 @@ class JwtService
     {
         $this->currentUser = null;
 
+        $this->currentFamilyId = null;
+
         try {
             $payload = $this->decodeAccessToken($token);
         } catch (UnexpectedValueException | DomainException) {
@@ -207,11 +234,187 @@ class JwtService
             'role'  => $user['role'],
         ];
 
+        $this->currentFamilyId = $payload->sid;
+
         return $this->currentUser;
     }
 
     public function getCurrentUser(): ?array
     {
         return $this->currentUser;
+    }
+    private function lockUser(int $userId): ?array
+    {
+        $db = db_connect();
+
+        $builder = $db->table('users')
+            ->select(
+                'id, name, email, role, status, session_version'
+            )
+            ->where('id', $userId)
+            ->where('deleted_at', null);
+
+        $sql = $builder->getCompiledSelect();
+
+        if ($db->DBDriver === 'MySQLi') {
+            $sql .= ' FOR UPDATE';
+        }
+
+        $result = $db->query($sql);
+
+        if ($result === false) {
+            throw new RuntimeException(
+                'Unable to lock user account.'
+            );
+        }
+
+        return $result->getRowArray();
+    }
+    public function refreshTokens(
+        string $refreshToken
+    ): ?array {
+        if (!preg_match('/^[a-f0-9]{128}$/D', $refreshToken)) {
+            return null;
+        }
+
+        $tokenHash = hash('sha256', $refreshToken);
+
+        $model = new RefreshTokenModel();
+
+        // Initial lookup to identify the account to lock.
+        $existingToken = $model->findByTokenHash($tokenHash);
+
+        if (!$existingToken) {
+            return null;
+        }
+
+        $db = db_connect();
+
+        if (!$db->transBegin()) {
+            throw new RuntimeException(
+                'Unable to start refresh transaction.'
+            );
+        }
+
+        try {
+            $user = $this->lockUser(
+                (int) $existingToken['user_id']
+            );
+
+            // Read the token again after obtaining the lock.
+            $token = $model->findByTokenHash($tokenHash);
+
+            $tokens = null;
+
+            if (!$user || !$token) {
+                // The account or token no longer exists.
+                $tokens = null;
+            } elseif ($token['revoked_at'] !== null) {
+                // Previously used or revoked refresh token.
+                if (!$model->revokeFamily($token['family_id'])) {
+                    throw new RuntimeException(
+                        'Unable to revoke token family.'
+                    );
+                }
+
+                log_message(
+                    'warning',
+                    'Revoked refresh token presented for user {id}.',
+                    [
+                        'id' => $token['user_id'],
+                    ]
+                );
+            } elseif (
+                $user['status'] !== 'active'
+                || (int) $user['session_version']
+                    !== (int) $token['session_version']
+            ) {
+                if (!$model->revokeFamily($token['family_id'])) {
+                    throw new RuntimeException(
+                        'Unable to revoke invalid session.'
+                    );
+                }
+            } else {
+                $expiresAt = strtotime(
+                    $token['expires_at'] . ' UTC'
+                );
+
+                if ($expiresAt !== false && $expiresAt > time()) {
+                    if (!$model->revokeToken((int) $token['id'])) {
+                        throw new RuntimeException(
+                            'Unable to revoke previous refresh token.'
+                        );
+                    }
+
+                    $tokens = $this->createTokenPair(
+                        $user,
+                        $token['family_id'],
+                        $expiresAt
+                    );
+                }
+            }
+
+            if (!$db->transStatus() || !$db->transCommit()) {
+                throw new RuntimeException(
+                    'Unable to complete token rotation.'
+                );
+            }
+
+            return $tokens;
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+
+            throw $exception;
+        }
+    }
+
+    public function logoutCurrentSession(): bool
+    {
+        if (
+            $this->currentUser === null
+            || $this->currentFamilyId === null
+        ) {
+            return false;
+        }
+
+        $db = db_connect();
+
+        if (!$db->transBegin()) {
+            throw new RuntimeException(
+                'Unable to start logout transaction.'
+            );
+        }
+
+        try {
+            $this->lockUser(
+                (int) $this->currentUser['id']
+            );
+
+            $model = new RefreshTokenModel();
+
+            $revoked = $model->revokeFamily(
+                $this->currentFamilyId
+            );
+
+            if (
+                !$revoked
+                || !$db->transStatus()
+                || !$db->transCommit()
+            ) {
+                throw new RuntimeException(
+                    'Unable to revoke API session.'
+                );
+            }
+
+            $this->currentUser = null;
+
+            $this->currentFamilyId = null;
+
+            return true;
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+
+            throw $exception;
+        }
     }
 }

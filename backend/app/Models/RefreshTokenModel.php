@@ -62,4 +62,18 @@ class RefreshTokenModel extends Model
                 'updated_at' => gmdate('Y-m-d H:i:s'),
             ]);
     }
+    public function revokeToken(int $tokenId): bool
+    {
+        $now = gmdate('Y-m-d H:i:s');
+
+        $updated = $this->builder()
+            ->where('id', $tokenId)
+            ->where('revoked_at', null)
+            ->update([
+                'revoked_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+        return $updated && $this->db->affectedRows() === 1;
+    }
 }

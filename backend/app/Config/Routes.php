@@ -164,3 +164,38 @@ $routes->group('api/v1', [
         ]
     );
 });
+
+$routes->group('api/v1', [
+    'namespace' => 'App\Controllers\Api\V1',
+], static function ($routes) {
+
+    // Login.
+    $routes->post(
+        'auth/login',
+        'AuthController::login'
+    );
+
+    // Refresh token rotation.
+    $routes->post(
+        'auth/refresh',
+        'AuthController::refresh'
+    );
+
+    // Authenticated user.
+    $routes->get(
+        'auth/me',
+        'AuthController::me',
+        [
+            'filter' => 'apiAuth',
+        ]
+    );
+
+    // Logout current API session.
+    $routes->post(
+        'auth/logout',
+        'AuthController::logout',
+        [
+            'filter' => 'apiAuth',
+        ]
+    );
+});

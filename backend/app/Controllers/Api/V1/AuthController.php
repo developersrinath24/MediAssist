@@ -186,4 +186,151 @@ class AuthController extends BaseController
                 'message' => $message,
             ]);
     }
+    public function refresh(): ResponseInterface
+    {
+        $contentType = strtolower(trim(
+            explode(
+                ';',
+                $this->request->getHeaderLine('Content-Type')
+            )[0]
+        ));
+
+        if ($contentType !== 'application/json') {
+            return $this->errorResponse(
+                'Content-Type must be application/json.',
+                415
+            );
+        }
+
+        $throttler = service('throttler');
+
+        $ipKey = 'api_refresh_' . hash(
+            'sha256',
+            $this->request->getIPAddress()
+        );
+
+        if (!$throttler->check($ipKey, 60, 60)) {
+            return $this->response
+                ->setStatusCode(429)
+                ->setHeader(
+                    'Retry-After',
+                    (string) $throttler->getTokenTime()
+                )
+                ->setHeader('Cache-Control', 'no-store')
+                ->setJSON([
+                    'success' => false,
+                    'message' => 'Too many refresh requests.',
+                ]);
+        }
+
+        try {
+            $data = json_decode(
+                $this->request->getBody(),
+                true,
+                16,
+                JSON_THROW_ON_ERROR
+            );
+        } catch (JsonException $exception) {
+            return $this->errorResponse(
+                'Invalid JSON request.',
+                400
+            );
+        }
+
+        if (!is_array($data)) {
+            return $this->errorResponse(
+                'Invalid request body.',
+                400
+            );
+        }
+
+        $refreshToken = $data['refresh_token'] ?? null;
+
+        if (
+            !is_string($refreshToken)
+            || $refreshToken === ''
+        ) {
+            return $this->errorResponse(
+                'Refresh token is required.',
+                422
+            );
+        }
+
+        $jwtService = service('jwtService');
+
+        try {
+            $tokens = $jwtService->refreshTokens(
+                $refreshToken
+            );
+        } catch (\Throwable $exception) {
+            log_message(
+                'error',
+                'API refresh failed with {type}.',
+                [
+                    'type' => get_class($exception),
+                ]
+            );
+
+            return $this->errorResponse(
+                'Unable to refresh session. Please try again.',
+                500
+            );
+        }
+
+        if ($tokens === null) {
+            return $this->errorResponse(
+                'Invalid or expired refresh token.',
+                401
+            );
+        }
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Cache-Control', 'no-store')
+            ->setHeader('Pragma', 'no-cache')
+            ->setJSON([
+                'success' => true,
+                'message' => 'Tokens refreshed successfully.',
+                'data' => [
+                    'tokens' => $tokens,
+                ],
+            ]);
+    }
+
+    public function logout(): ResponseInterface
+    {
+        $jwtService = service('jwtService');
+
+        try {
+            $loggedOut = $jwtService->logoutCurrentSession();
+        } catch (\Throwable $exception) {
+            log_message(
+                'error',
+                'API logout failed with {type}.',
+                [
+                    'type' => get_class($exception),
+                ]
+            );
+
+            return $this->errorResponse(
+                'Unable to complete logout.',
+                500
+            );
+        }
+
+        if (!$loggedOut) {
+            return $this->errorResponse(
+                'Authentication required.',
+                401
+            );
+        }
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Cache-Control', 'no-store')
+            ->setJSON([
+                'success' => true,
+                'message' => 'Logged out successfully.',
+            ]);
+    }
 }

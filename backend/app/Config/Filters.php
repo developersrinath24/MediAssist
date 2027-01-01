@@ -77,6 +77,8 @@ class Filters extends BaseFilters
             'csrf' => [
                 'except' => [
                     'api/v1/auth/login',
+                    'api/v1/auth/refresh',
+                    'api/v1/auth/logout',
                 ],
             ],
         ],
