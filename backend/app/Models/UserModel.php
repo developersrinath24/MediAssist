@@ -289,4 +289,35 @@ class UserModel extends Model
             ->where('id !=', $userId)
             ->countAllResults() > 0;
     }
+    public function getExportChunks(
+        array $filters = [],
+        int $chunkSize = 250
+    ): \Generator {
+        $offset = 0;
+
+        $chunkSize = max(1, min($chunkSize, 1000));
+
+        do {
+            $query = $this->getSortedQuery($filters)
+                ->limit($chunkSize, $offset)
+                ->get();
+
+            $rows = $query->getResultArray();
+
+            $query->freeResult();
+
+            $count = count($rows);
+
+            if ($count === 0) {
+                break;
+            }
+
+            yield $rows;
+
+            $offset += $count;
+
+            unset($rows);
+
+        } while ($count === $chunkSize);
+    }
 }

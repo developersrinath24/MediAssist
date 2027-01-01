@@ -1,7 +1,7 @@
 <?php
 
 namespace App\Controllers\Admin;
-
+use App\Services\UserExportService;
 use App\Controllers\BaseController;
 use App\Models\UserModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -12,6 +12,78 @@ class UserController extends BaseController
     public function index()
     {
         return view('admin/users/index');
+    }
+
+    public function exportExcel()
+    {
+        return $this->downloadExport('excel');
+    }
+
+    public function exportPdf()
+    {
+        return $this->downloadExport('pdf');
+    }
+
+    private function downloadExport(string $format)
+    {
+        $service = new UserExportService();
+
+        $filters = $this->getFilters();
+
+        // Export all matching records.
+        unset(
+            $filters['page'],
+            $filters['per_page']
+        );
+
+        try {
+
+            $export = $service->generate(
+                $format,
+                $filters
+            );
+
+            register_shutdown_function(
+                static function () use ($service, $export) {
+
+                    $service->cleanup(
+                        $export['directory']
+                    );
+
+                }
+            );
+
+            return $this->response
+                ->download(
+                    $export['path'],
+                    null,
+                    true
+                )
+                ->setFileName(
+                    $export['filename']
+                )
+                ->setHeader(
+                    'X-Content-Type-Options',
+                    'nosniff'
+                );
+
+        } catch (\Throwable $exception) {
+
+            log_message(
+                'error',
+                'User export failed. Format: {format}. Exception: {type}',
+                [
+                    'format' => $format,
+                    'type' => get_class($exception),
+                ]
+            );
+
+            return redirect()->to('/admin/users')
+                ->with(
+                    'error',
+                    'Unable to generate report. Please try again.'
+                );
+        }
     }
 
     public function data()

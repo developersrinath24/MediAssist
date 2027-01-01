@@ -114,6 +114,16 @@
 
 <main class="container-fluid px-4 py-4">
 
+    <?php if ($message = session()->getFlashdata('error')): ?>
+
+        <div class="alert alert-danger" role="alert">
+
+            <?= esc($message) ?>
+
+        </div>
+
+    <?php endif; ?>
+
     <div class="mb-4">
 
         <h3 class="fw-bold">
@@ -239,21 +249,55 @@
 
         <div class="card-body p-4">
 
-            <div class="d-flex justify-content-between
-                        align-items-center mb-3">
+            <div class="d-flex flex-wrap
+            justify-content-between
+            align-items-center gap-3 mb-3">
 
-                <h5 class="mb-0">
-                    Registered Users
-                </h5>
+                <div class="d-flex align-items-center gap-2">
 
-                <span id="totalUsers"
-                      class="badge text-bg-secondary">
+                    <h5 class="mb-0">
 
-                    0 users
+                        Registered Users
 
-                </span>
+                    </h5>
+
+                    <span id="totalUsers"
+                        class="badge text-bg-secondary">
+
+                        0 users
+
+                    </span>
+
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <button type="button"
+                            id="exportExcel"
+                            class="btn btn-outline-success">
+
+                        Export Excel
+
+                    </button>
+
+                    <button type="button"
+                            id="exportPdf"
+                            class="btn btn-outline-danger">
+
+                        Export PDF
+
+                    </button>
+
+                </div>
 
             </div>
+
+            <p class="small text-muted">
+
+                Exports include all users matching the current filters.
+                Large reports are downloaded as numbered files in a ZIP archive.
+
+            </p>
 
             <div id="errorMessage"
                  class="alert alert-danger d-none"
@@ -358,11 +402,25 @@
 
 <script>
     window.userManagement = {
-        dataUrl: <?= json_encode(site_url('admin/users/data')) ?>,
+        dataUrl: <?= json_encode(
+            site_url('admin/users/data')
+        ) ?>,
 
-        usersUrl: <?= json_encode(site_url('admin/users')) ?>,
+        usersUrl: <?= json_encode(
+            site_url('admin/users')
+        ) ?>,
 
-        loginUrl: <?= json_encode(site_url('login')) ?>
+        loginUrl: <?= json_encode(
+            site_url('login')
+        ) ?>,
+
+        excelUrl: <?= json_encode(
+            site_url('admin/users/export/excel')
+        ) ?>,
+
+        pdfUrl: <?= json_encode(
+            site_url('admin/users/export/pdf')
+        ) ?>
     };
 </script>
 

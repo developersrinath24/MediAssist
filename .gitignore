@@ -2,3 +2,9 @@
 .env.*
 !.env.example
 /backend/vendor/
+
+# Generated export files
+/backend/writable/exports/
+
+# mPDF temporary files and font cache
+/backend/writable/mpdf/

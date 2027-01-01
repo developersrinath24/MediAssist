@@ -89,6 +89,18 @@ $routes->group('admin', [
         'Admin\UserController::picture/$1'
     );
 
+    // Export users to Excel
+    $routes->get(
+        'users/export/excel',
+        'Admin\UserController::exportExcel'
+    );
+
+    // Export users to PDF
+    $routes->get(
+        'users/export/pdf',
+        'Admin\UserController::exportPdf'
+    );
+
 });
 
 // Doctor and staff routes

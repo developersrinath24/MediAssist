@@ -36,6 +36,9 @@ $(function () {
 
         $('#loading').removeClass('d-none');
 
+        $('#exportExcel, #exportPdf')
+    .prop('disabled', true);
+
         $('#errorMessage').addClass('d-none');
 
         $('#usersBody').empty();
@@ -72,6 +75,9 @@ $(function () {
                 renderPagination(response.pagination);
 
                 updateSortIcons();
+
+                $('#exportExcel, #exportPdf')
+    .prop('disabled', false);
 
             },
 
@@ -484,6 +490,38 @@ $(function () {
         sortOrder = 'desc';
 
         loadUsers();
+
+    });
+
+    function exportUsers(format) {
+
+        const filters = getFilters();
+
+        // Include every matching record.
+        delete filters.page;
+        delete filters.per_page;
+
+        const params = new URLSearchParams(filters);
+
+        const exportUrl = format === 'excel'
+            ? config.excelUrl
+            : config.pdfUrl;
+
+        const downloadUrl =
+            exportUrl + '?' + params.toString();
+
+        window.location.href = downloadUrl;
+    }
+
+    $('#exportExcel').on('click', function () {
+
+        exportUsers('excel');
+
+    });
+
+    $('#exportPdf').on('click', function () {
+
+        exportUsers('pdf');
 
     });
 
