@@ -29,7 +29,77 @@ $routes->group('admin', [
     'filter' => 'auth:admin',
 ], static function ($routes) {
 
-    $routes->get('/', 'DashboardController::admin');
+    // Dashboard
+    $routes->get(
+        '/',
+        'DashboardController::admin'
+    );
+
+    // User management
+    $routes->get(
+        'users',
+        'Admin\UserController::index'
+    );
+
+    // AJAX user listing
+    $routes->get(
+        'users/data',
+        'Admin\UserController::data'
+    );
+
+    // View user
+    $routes->get(
+        'users/(:num)',
+        'Admin\UserController::show/$1'
+    );
+
+    // Edit user
+    $routes->get(
+        'users/(:num)/edit',
+        'Admin\UserController::edit/$1'
+    );
+
+    // Update user
+    $routes->post(
+        'users/(:num)/update',
+        'Admin\UserController::update/$1'
+    );
+
+    // Activate or deactivate
+    $routes->post(
+        'users/(:num)/status',
+        'Admin\UserController::changeStatus/$1'
+    );
+
+    // Soft delete
+    $routes->post(
+        'users/(:num)/delete',
+        'Admin\UserController::delete/$1'
+    );
+
+    // Restore
+    $routes->post(
+        'users/(:num)/restore',
+        'Admin\UserController::restore/$1'
+    );
+
+    // Protected profile image
+    $routes->get(
+        'users/(:num)/picture',
+        'Admin\UserController::picture/$1'
+    );
+
+    // Export users to Excel
+    $routes->get(
+        'users/export/excel',
+        'Admin\UserController::exportExcel'
+    );
+
+    // Export users to PDF
+    $routes->get(
+        'users/export/pdf',
+        'Admin\UserController::exportPdf'
+    );
 
 });
 
@@ -72,3 +142,4 @@ $routes->post(
     'reset-password',
     'PasswordController::updatePassword'
 );
+

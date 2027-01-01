@@ -19,6 +19,10 @@ class AuthFilter implements FilterInterface
 
         // Check authentication.
         if (!$userId) {
+            if ($request->isAJAX()) {
+                return $this->unauthenticated();
+            }
+
             return redirect()->to('/login')
                 ->with('error', 'Please log in to continue.');
         }
@@ -35,7 +39,7 @@ class AuthFilter implements FilterInterface
         ) {
             $session->destroy();
 
-            return redirect()->to('/login');
+            return $request->isAJAX() ? $this->unauthenticated() : redirect()->to('/login');
         }
 
         // Fetch the latest user details.
@@ -54,7 +58,7 @@ class AuthFilter implements FilterInterface
         ) {
             $session->destroy();
 
-            return redirect()->to('/login');
+            return $request->isAJAX() ? $this->unauthenticated() : redirect()->to('/login');
         }
 
         // Refresh session information.
@@ -70,6 +74,12 @@ class AuthFilter implements FilterInterface
             !empty($arguments) &&
             !in_array($user['role'], $arguments, true)
         ) {
+            if ($request->isAJAX()) {
+                return service('response')->setStatusCode(403)
+                    ->setHeader('Cache-Control', 'no-store')
+                    ->setJSON(['success' => false, 'message' => 'Access denied.']);
+            }
+
             return service('response')
                 ->setStatusCode(403)
                 ->setHeader('Cache-Control', 'no-store')
@@ -77,6 +87,13 @@ class AuthFilter implements FilterInterface
         }
 
         return null;
+    }
+
+    private function unauthenticated(): ResponseInterface
+    {
+        return service('response')->setStatusCode(401)
+            ->setHeader('Cache-Control', 'no-store')
+            ->setJSON(['success' => false, 'message' => 'Please log in again.']);
     }
 
     public function after(

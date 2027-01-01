@@ -190,9 +190,25 @@
                                 <?= esc($feature['description']) ?>
                             </p>
 
-                            <span class="badge text-bg-light">
-                                Coming soon
-                            </span>
+                            <?php if (
+                                $role === 'admin' &&
+                                $feature['title'] === 'User Management'
+                            ): ?>
+
+                                <a href="<?= esc(site_url('admin/users'), 'attr') ?>"
+                                class="btn btn-outline-success">
+
+                                    Manage Users
+
+                                </a>
+
+                            <?php else: ?>
+
+                                <span class="badge text-bg-light">
+                                    Coming soon
+                                </span>
+
+                            <?php endif; ?>
 
                         </div>
 

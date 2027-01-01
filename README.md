@@ -1,6 +1,6 @@
 # MediAssist
 
-MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. This branch implements patient registration, session login, role-based dashboards and password recovery. The dashboard cards for appointments, reports and the AI assistant are placeholders.
+MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, session login, role-based dashboards, password recovery and admin user management with Excel and PDF exports. The dashboard cards for appointments, reports and the AI assistant are placeholders.
 
 ## Run locally with Docker Desktop
 
@@ -66,6 +66,25 @@ All demo accounts use your local `DEMO_USER_PASSWORD`. The seeder runs in develo
 
 `/dashboard` redirects to the current role's dashboard. Guests are redirected to login. A signed-in user visiting a different role's dashboard receives HTTP 403. The authentication filter checks account status, current role, session version and inactivity on protected requests.
 
+## Admin user management
+
+If upgrading from the authentication branch, rebuild the app for the GD and ZIP extensions and install the locked export dependencies. Keep the existing database volume.
+
+```powershell
+docker compose up -d --build
+docker compose exec -T -w /workspace/backend app composer install
+docker compose exec app php backend/spark migrate
+```
+
+Sign in as the demo admin and open [Manage users](http://localhost:8080/admin/users). Only admins can access this page and its downloads.
+
+- Search, filter by role or status, sort the results and switch to deleted accounts. Open a user to review their profile and picture.
+- Admins can edit other accounts, change their status or soft-delete them. Restored accounts remain inactive until an admin activates them.
+- Account updates invalidate existing sessions on the next protected request. If another admin has already changed the record, reopen it before submitting again.
+- Wait for the results to load, then choose **Export Excel** or **Export PDF**. Reports include all matching pages in the selected order. Keep downloaded files private.
+
+The server reads 250 records at a time and uses temporary disk space while generating reports. Exports over 5,000 rows for Excel or 500 rows for PDF download as a ZIP with numbered files. Large reports can still reach PHP memory or request time limits.
+
 ## Run regression tests
 
 ```powershell
@@ -73,6 +92,12 @@ docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverag
 ```
 
 The default PHPUnit configuration uses a separate in-memory SQLite database. Keep the test database isolated because the suite runs migrations and rollbacks. The authentication tests are in `backend/tests/feature/AuthenticationTest.php`.
+
+To run only the admin and export tests, including account permissions, stale updates, spreadsheet cell types and multipart PDFs, use
+
+```powershell
+docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverage --filter 'Admin|UserExport'
+```
 
 ### Check the full flow with MySQL and Mailpit
 
