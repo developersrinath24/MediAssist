@@ -42,28 +42,24 @@ class JwtService
         }
     }
 
-   public function issueTokens(array $user): array
+    public function issueTokens(array $user): array
     {
+        $now = time();
+
         return $this->createTokenPair(
             $user,
             bin2hex(random_bytes(16)),
-            time() + $this->config->refreshTTL
+            $now + $this->config->refreshTTL,
+            $now
         );
     }
 
     private function createTokenPair(
         array $user,
         string $familyId,
-        int $refreshExpiresAt
+        int $refreshExpiresAt,
+        int $now
     ): array {
-        $now = time();
-
-        if ($refreshExpiresAt <= $now) {
-            throw new RuntimeException(
-                'The refresh session has expired.'
-            );
-        }
-
         $refreshToken = bin2hex(random_bytes(64));
 
         $accessToken = $this->generateAccessToken(
@@ -346,10 +342,19 @@ class JwtService
                         );
                     }
 
+                    // The session can expire while the update waits for a lock.
+                    $now = time();
+                    if ($expiresAt <= $now) {
+                        $db->transRollback();
+
+                        return null;
+                    }
+
                     $tokens = $this->createTokenPair(
                         $user,
                         $token['family_id'],
-                        $expiresAt
+                        $expiresAt,
+                        $now
                     );
                 }
             }
