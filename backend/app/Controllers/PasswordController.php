@@ -231,13 +231,6 @@ class PasswordController extends BaseController
 
         $session->regenerate(true);
 
-        service('throttler')->remove(
-            'login_email_' . hash(
-                'sha256',
-                ''
-            )
-        );
-
         return redirect()->to('/login')
             ->withCookies()
             ->with(

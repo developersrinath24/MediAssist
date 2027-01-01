@@ -26,6 +26,16 @@
 # app.forceGlobalSecureRequests = false
 # app.CSPEnabled = false
 
+# Local password recovery with Docker Compose and Mailpit.
+# Uncomment these settings in backend/.env for local testing only.
+# email.fromEmail = noreply@mediassist.test
+# email.fromName = MediAssist
+# email.protocol = smtp
+# email.SMTPHost = mailpit
+# email.SMTPPort = 1025
+# email.SMTPCrypto = ""
+# email.mailType = text
+
 #--------------------------------------------------------------------
 # DATABASE
 #--------------------------------------------------------------------
