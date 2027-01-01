@@ -257,6 +257,16 @@
 
             </form>
 
+            <p class="text-center mt-4 mb-0">
+
+                Already have an account?
+
+                <a href="<?= esc(site_url('login'), 'attr') ?>">
+                    Sign in
+                </a>
+
+            </p>
+
         </div>
     </div>
 </div>

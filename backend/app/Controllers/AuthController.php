@@ -7,10 +7,130 @@ use CodeIgniter\Database\Exceptions\DatabaseException;
 
 class AuthController extends BaseController
 {
+    public function login()
+    {
+        if (session()->has('user_id')) {
+            return redirect()->to('/dashboard');
+        }
+
+        return view('auth/login');
+    }
+
     public function register()
     {
         return view('auth/register');
     }
+
+    public function logout()
+    {
+        session()->destroy();
+
+        return redirect()->to('/login')
+            ->withCookies();
+    }
+
+    public function authenticate()
+    {
+        $session = session();
+
+        if ($session->has('user_id')) {
+            return redirect()->to('/dashboard')->withCookies();
+        }
+
+        $email = $this->request->getPost('email');
+        $password = $this->request->getPost('password');
+
+        $email = is_string($email)
+            ? strtolower(trim($email))
+            : '';
+
+        $password = is_string($password)
+            ? $password
+            : '';
+
+        $data = [
+            'email'    => $email,
+            'password' => $password,
+        ];
+
+        $rules = [
+            'email'    => 'required|valid_email|max_length[191]',
+            'password' => 'required',
+        ];
+
+        if (!$this->validateData($data, $rules)) {
+            return view('auth/login', [
+                'errors' => $this->validator->getErrors(),
+                'email'  => $email,
+            ]);
+        }
+
+        // Limit repeated login attempts.
+        $throttler = service('throttler');
+
+        $ipKey = 'login_ip_' . hash(
+            'sha256',
+            $this->request->getIPAddress()
+        );
+
+        $emailKey = 'login_email_' . hash('sha256', $email);
+
+        if (
+            !$throttler->check($ipKey, 20, 300)
+            || !$throttler->check($emailKey, 5, 300)
+        ) {
+            $wait = $throttler->getTokenTime();
+
+            return $this->response
+                ->setStatusCode(429)
+                ->setHeader('Retry-After', (string) $wait)
+                ->setBody(view('auth/login', [
+                    'errors' => [
+                        "Too many login attempts. Try again in {$wait} seconds.",
+                    ],
+                    'email' => $email,
+                ]));
+        }
+
+        $userModel = new UserModel();
+
+        $user = $userModel->findActiveByEmail($email);
+
+        // Use a fallback hash when no active account exists.
+        $dummyHash = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+
+        $hash = $user['password_hash'] ?? $dummyHash;
+
+        $passwordValid = strlen($password) <= 72
+            && !str_contains($password, "\0")
+            && password_verify($password, $hash);
+
+        if (!$user || !$passwordValid) {
+            return view('auth/login', [
+                'errors' => [
+                    'Invalid email or password.',
+                ],
+                'email' => $email,
+            ]);
+        }
+
+        // Clear account-specific throttling after successful login.
+        $throttler->remove($emailKey);
+
+        // Generate a new session ID.
+        $session->regenerate(true);
+
+        // Store only the required authentication information.
+        $session->set([
+            'user_id'  => (int) $user['id'],
+            'login_at' => time(),
+        ]);
+
+        return redirect()->to('/dashboard')
+            ->withCookies()
+            ->with('success', 'Login successful!');
+    }
+
 
     public function store()
     {
