@@ -178,4 +178,14 @@ $routes->group('api/v1', [
             'filter' => 'apiAuth',
         ]
     );
+
+    // Patient directory and bookable slots.
+    $routes->get('doctors', 'AvailabilityController::doctors', ['filter' => 'apiAuth:patient']);
+    $routes->get('slots', 'AvailabilityController::available', ['filter' => 'apiAuth:patient']);
+
+    // Doctors can manage only their own schedule.
+    $routes->get('doctor/slots', 'AvailabilityController::mine', ['filter' => 'apiAuth:doctor']);
+    $routes->post('doctor/slots', 'AvailabilityController::publish', ['filter' => 'apiAuth:doctor']);
+    $routes->patch('doctor/slots/(:num)/block', 'AvailabilityController::block/$1', ['filter' => 'apiAuth:doctor']);
+    $routes->patch('doctor/slots/(:num)/unblock', 'AvailabilityController::unblock/$1', ['filter' => 'apiAuth:doctor']);
 });
