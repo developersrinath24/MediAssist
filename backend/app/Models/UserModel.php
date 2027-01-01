@@ -199,4 +199,94 @@ class UserModel extends Model
             ],
         ];
     }
+
+    public function getUserDetails(int $id): ?array
+    {
+        return $this->withDeleted()
+            ->select([
+                'id',
+                'name',
+                'first_name',
+                'last_name',
+                'email',
+                'dob',
+                'gender',
+                'address',
+                'profile_picture',
+                'role',
+                'status',
+                'created_at',
+                'updated_at',
+                'deleted_at',
+                'session_version',
+            ])
+            ->find($id);
+    }
+    public function updateManagedUser(
+        int $id,
+        array $data,
+        int $sessionVersion,
+        bool $deleted = false
+    ): bool {
+        $allowedFields = [
+            'name',
+            'first_name',
+            'last_name',
+            'email',
+            'dob',
+            'gender',
+            'address',
+            'role',
+            'status',
+            'deleted_at',
+        ];
+
+        $data = array_intersect_key(
+            $data,
+            array_flip($allowedFields)
+        );
+
+        if (empty($data)) {
+            return false;
+        }
+
+        $builder = $this->db->table($this->table);
+
+        $builder->where('id', $id);
+
+        $builder->where('session_version', $sessionVersion);
+
+        if ($deleted) {
+            $builder->where('deleted_at !=', null);
+        } else {
+            $builder->where('deleted_at', null);
+        }
+
+        $builder->set($data);
+
+        $builder->set('updated_at', date('Y-m-d H:i:s'));
+
+        $builder->set(
+            'session_version',
+            'session_version + 1',
+            false
+        );
+
+        $builder->set('reset_token_hash', null);
+
+        $builder->set('reset_token_expires_at', null);
+
+        $updated = $builder->update();
+
+        return $updated && $this->db->affectedRows() === 1;
+    }
+    public function emailExistsForOtherUser(
+        string $email,
+        int $userId
+    ): bool {
+        return $this->withDeleted()
+            ->where('email', $email)
+            ->where('id !=', $userId)
+            ->countAllResults() > 0;
+    }
 }

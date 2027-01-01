@@ -313,6 +313,10 @@
 
                             <?php endforeach; ?>
 
+                            <th scope="col">
+                                Actions
+                            </th>
+
                         </tr>
 
                     </thead>
@@ -355,6 +359,9 @@
 <script>
     window.userManagement = {
         dataUrl: <?= json_encode(site_url('admin/users/data')) ?>,
+
+        usersUrl: <?= json_encode(site_url('admin/users')) ?>,
+
         loginUrl: <?= json_encode(site_url('login')) ?>
     };
 </script>

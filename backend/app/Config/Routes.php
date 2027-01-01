@@ -47,6 +47,48 @@ $routes->group('admin', [
         'Admin\UserController::data'
     );
 
+    // View user
+    $routes->get(
+        'users/(:num)',
+        'Admin\UserController::show/$1'
+    );
+
+    // Edit user
+    $routes->get(
+        'users/(:num)/edit',
+        'Admin\UserController::edit/$1'
+    );
+
+    // Update user
+    $routes->post(
+        'users/(:num)/update',
+        'Admin\UserController::update/$1'
+    );
+
+    // Activate or deactivate
+    $routes->post(
+        'users/(:num)/status',
+        'Admin\UserController::changeStatus/$1'
+    );
+
+    // Soft delete
+    $routes->post(
+        'users/(:num)/delete',
+        'Admin\UserController::delete/$1'
+    );
+
+    // Restore
+    $routes->post(
+        'users/(:num)/restore',
+        'Admin\UserController::restore/$1'
+    );
+
+    // Protected profile image
+    $routes->get(
+        'users/(:num)/picture',
+        'Admin\UserController::picture/$1'
+    );
+
 });
 
 // Doctor and staff routes
@@ -88,3 +130,4 @@ $routes->post(
     'reset-password',
     'PasswordController::updatePassword'
 );
+

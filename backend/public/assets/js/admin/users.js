@@ -119,7 +119,7 @@ $(function () {
             const row = $('<tr>');
 
             const cell = $('<td>')
-                .attr('colspan', 6)
+                .attr('colspan', 7)
                 .addClass('text-center text-muted py-5')
                 .text('No users found.');
 
@@ -173,6 +173,17 @@ $(function () {
             row.append(
                 $('<td>').text(formatDate(user.created_at))
             );
+
+            const actions = $('<td>');
+
+            const viewButton = $('<a>')
+                .addClass('btn btn-sm btn-outline-primary')
+                .attr('href', config.usersUrl + '/' + user.id)
+                .text('View');
+
+            actions.append(viewButton);
+
+            row.append(actions);
 
             tbody.append(row);
 
