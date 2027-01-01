@@ -19,7 +19,34 @@ $routes->post('login', 'AuthController::authenticate');
 // Logout
 $routes->post('logout', 'AuthController::logout');
 
-// Protected dashboard
+// Common dashboard redirect
 $routes->get('dashboard', 'DashboardController::index', [
     'filter' => 'auth',
 ]);
+
+// Admin routes
+$routes->group('admin', [
+    'filter' => 'auth:admin',
+], static function ($routes) {
+
+    $routes->get('/', 'DashboardController::admin');
+
+});
+
+// Doctor and staff routes
+$routes->group('doctor', [
+    'filter' => 'auth:doctor,staff',
+], static function ($routes) {
+
+    $routes->get('/', 'DashboardController::doctor');
+
+});
+
+// Patient routes
+$routes->group('patient', [
+    'filter' => 'auth:patient',
+], static function ($routes) {
+
+    $routes->get('/', 'DashboardController::patient');
+
+});

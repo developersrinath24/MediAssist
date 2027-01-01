@@ -17,40 +17,59 @@ class AuthFilter implements FilterInterface
 
         $userId = $session->get('user_id');
 
+        // Check authentication.
         if (!$userId) {
             return redirect()->to('/login')
                 ->with('error', 'Please log in to continue.');
         }
 
-        // Enforce inactivity on the server even before session garbage collection.
+        // Check session inactivity.
         $timeout = config('Session')->expiration;
-        $lastActivity = $session->get('last_activity') ?? $session->get('login_at');
 
-        if (!$lastActivity || ($timeout > 0 && time() - $lastActivity >= $timeout)) {
+        $lastActivity = $session->get('last_activity')
+            ?? $session->get('login_at');
+
+        if (
+            !$lastActivity ||
+            ($timeout > 0 && time() - $lastActivity >= $timeout)
+        ) {
             $session->destroy();
 
             return redirect()->to('/login');
         }
 
+        // Fetch the latest user details.
         $userModel = new UserModel();
 
         $user = $userModel
             ->select('id, name, email, role, status')
             ->find($userId);
 
+        // Reject inactive or deleted accounts.
         if (!$user || $user['status'] !== 'active') {
             $session->destroy();
 
             return redirect()->to('/login');
         }
 
-        // Refresh current user information on protected requests.
+        // Refresh session information.
         $session->set([
             'last_activity' => time(),
-            'user_name'  => $user['name'],
-            'user_email' => $user['email'],
-            'user_role'  => $user['role'],
+            'user_name'     => $user['name'],
+            'user_email'    => $user['email'],
+            'user_role'     => $user['role'],
         ]);
+
+        // Check role-based permissions.
+        if (
+            !empty($arguments) &&
+            !in_array($user['role'], $arguments, true)
+        ) {
+            return service('response')
+                ->setStatusCode(403)
+                ->setHeader('Cache-Control', 'no-store')
+                ->setBody(view('errors/forbidden'));
+        }
 
         return null;
     }

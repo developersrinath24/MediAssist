@@ -7,7 +7,7 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1">
 
-    <title>Dashboard | MediAssist</title>
+    <title><?= esc($title) ?> | MediAssist</title>
 
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
@@ -71,12 +71,16 @@
 
         <div class="card-body p-4 p-md-5">
 
-            <h3>
-                Welcome, <?= esc($name) ?>!
+            <h3 class="mb-3">
+                <?= esc($title) ?>
             </h3>
 
+            <h5>
+                Welcome, <?= esc($name) ?>!
+            </h5>
+
             <p class="text-muted">
-                You are signed in to MediAssist.
+                <?= esc($description) ?>
             </p>
 
             <hr>
@@ -114,6 +118,91 @@
         </div>
 
     </div>
+
+    <?php
+
+        $features = match ($role) {
+            'admin' => [
+                [
+                    'title' => 'User Management',
+                    'description' => 'Manage registered users and accounts.',
+                ],
+                [
+                    'title' => 'Consultations',
+                    'description' => 'Monitor booked consultations.',
+                ],
+                [
+                    'title' => 'Reports',
+                    'description' => 'View and export platform reports.',
+                ],
+            ],
+
+            'doctor', 'staff' => [
+                [
+                    'title' => 'Availability',
+                    'description' => 'Manage consultation time slots.',
+                ],
+                [
+                    'title' => 'Appointments',
+                    'description' => 'View scheduled appointments.',
+                ],
+                [
+                    'title' => 'Consultations',
+                    'description' => 'Manage patient consultations.',
+                ],
+            ],
+
+            'patient' => [
+                [
+                    'title' => 'Book Consultation',
+                    'description' => 'Browse available consultation slots.',
+                ],
+                [
+                    'title' => 'My Appointments',
+                    'description' => 'View your booked appointments.',
+                ],
+                [
+                    'title' => 'AI Assistant',
+                    'description' => 'Access your healthcare assistant.',
+                ],
+            ],
+
+            default => [],
+        };
+
+        ?>
+
+        <div class="row g-4 mt-2">
+
+            <?php foreach ($features as $feature): ?>
+
+                <div class="col-md-4">
+
+                    <div class="card dashboard-card shadow-sm h-100">
+
+                        <div class="card-body p-4">
+
+                            <h5 class="brand">
+                                <?= esc($feature['title']) ?>
+                            </h5>
+
+                            <p class="text-muted">
+                                <?= esc($feature['description']) ?>
+                            </p>
+
+                            <span class="badge text-bg-light">
+                                Coming soon
+                            </span>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            <?php endforeach; ?>
+
+        </div>
 
 </main>
 
