@@ -65,6 +65,20 @@ class UserSeeder extends Seeder
                 ->first();
 
             if ($existingUser) {
+                // Never promote, reactivate or reset an account on an email collision.
+                if (
+                    $existingUser['role'] !== $user['role']
+                    || $existingUser['status'] !== 'active'
+                    || $existingUser['deleted_at'] !== null
+                    || !password_verify($password, $existingUser['password_hash'])
+                ) {
+                    throw new RuntimeException(
+                        "Demo account conflict for {$user['email']}. "
+                        . 'Check its role, status, deletion state and configured demo password. '
+                        . 'The existing account was left unchanged.'
+                    );
+                }
+
                 echo "Skipped existing user: {$user['email']}" . PHP_EOL;
 
                 continue;
