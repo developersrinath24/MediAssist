@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\RefreshTokenModel;
 use App\Models\UserModel;
 use Config\Jwt;
+use DomainException;
 use Firebase\JWT\JWT as JwtLibrary;
 use Firebase\JWT\Key;
 use RuntimeException;
@@ -160,7 +161,8 @@ class JwtService
 
         try {
             $payload = $this->decodeAccessToken($token);
-        } catch (UnexpectedValueException $exception) {
+        } catch (UnexpectedValueException | DomainException) {
+            // The JWT library reports malformed JSON segments as DomainException.
             return null;
         }
 
