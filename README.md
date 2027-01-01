@@ -64,6 +64,7 @@ docker compose ps
 docker compose exec app php backend/spark migrate
 docker compose exec app php backend/spark migrate:status
 docker compose exec app php backend/spark db:seed UserSeeder
+docker compose exec app php backend/spark db:seed DoctorSeeder
 ```
 
 On the first start, MySQL may still be initializing when Compose reports the container as running. Check `docker compose logs db --tail 30` for readiness on port 3306, then retry the migration before seeding.
@@ -108,6 +109,27 @@ Each login creates a separate token family. The default access token lasts up to
 4. Verify the second login still returns 200 from `/me`. Log it out, then verify its access and refresh tokens both return 401.
 
 Missing JSON fields return 422, malformed JSON returns 400 and unsupported media types return 415. On 429, wait for the interval in `Retry-After`.
+
+## Doctor availability
+
+For an existing installation, run `docker compose exec app php backend/spark migrate` and then `docker compose exec app php backend/spark db:seed DoctorSeeder` after the demo accounts exist.
+
+- Doctors open [Manage availability](http://localhost:8080/doctor/availability), select a day and publish a future time range. The range must contain whole consultations. For the demo doctor, 10 AM to noon creates four 30-minute slots.
+- Doctors can block or unblock their own future slots. Held, booked and elapsed times cannot be changed here. Staff share the dashboard but cannot manage availability.
+- Patients open [Browse doctors](http://localhost:8080/patient/doctors), choose a day and highlight an available time. The selection is temporary and creates no booking or payment.
+
+Browser forms use session authentication and CSRF protection. The API uses bearer authentication. Dates and clock inputs use Asia/Kolkata. Timestamps in storage and API results use UTC.
+
+| Method and path | Role | Input |
+| --- | --- | --- |
+| GET `/api/v1/doctors` | Patient | Optional `page` |
+| GET `/api/v1/slots` | Patient | `date`, optional `doctor_id` and `page` |
+| GET `/api/v1/doctor/slots` | Doctor | `date` |
+| POST `/api/v1/doctor/slots` | Doctor | JSON fields `date` (YYYY-MM-DD), `start_time` and `end_time` (HH:mm) |
+| PATCH `/api/v1/doctor/slots/{id}/block` | Doctor | Owned available slot |
+| PATCH `/api/v1/doctor/slots/{id}/unblock` | Doctor | Owned blocked slot |
+
+Publication returns 201 for a complete batch. Overlap and state conflicts return 409. Invalid dates and incomplete time ranges return 422. A slot owned by a different doctor returns 404.
 
 ## Admin user management
 

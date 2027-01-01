@@ -55,6 +55,18 @@ class DoctorModel extends Model
             'required|in_list[15,20,30,45,60]',
     ];
 
+    public function directory(int $limit, int $offset): array
+    {
+        return $this->select('doctors.id, users.name AS doctor_name, doctors.specialization,
+                doctors.qualification, doctors.experience_years, doctors.consultation_fee,
+                doctors.currency, doctors.slot_duration')
+            ->join('users', 'users.id = doctors.user_id')
+            ->where('users.role', 'doctor')->where('users.status', 'active')
+            ->where('users.deleted_at', null)
+            ->orderBy('users.name')->orderBy('doctors.id')
+            ->findAll($limit, $offset);
+    }
+
     public function findByUserId(int $userId): ?array
     {
         return $this->where('user_id', $userId)

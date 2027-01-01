@@ -103,6 +103,14 @@ $routes->group('admin', [
 
 });
 
+// Availability is restricted to doctors even though staff share the dashboard.
+$routes->group('doctor/availability', ['filter' => 'auth:doctor'], static function ($routes) {
+    $routes->get('/', 'ScheduleController::doctor');
+    $routes->post('/', 'ScheduleController::publish');
+    $routes->post('(:num)/block', 'ScheduleController::block/$1');
+    $routes->post('(:num)/unblock', 'ScheduleController::unblock/$1');
+});
+
 // Doctor and staff routes
 $routes->group('doctor', [
     'filter' => 'auth:doctor,staff',
@@ -118,6 +126,7 @@ $routes->group('patient', [
 ], static function ($routes) {
 
     $routes->get('/', 'DashboardController::patient');
+    $routes->get('doctors', 'ScheduleController::browse');
 
 });
 

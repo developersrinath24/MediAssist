@@ -92,15 +92,17 @@ final class AvailabilityController extends BaseController
         return $this->respond(function () {
             $params = $this->query(['page']);
 
-            return (new DoctorModel())
-                ->select('doctors.id, users.name AS doctor_name, doctors.specialization,
-                    doctors.qualification, doctors.experience_years, doctors.consultation_fee,
-                    doctors.currency, doctors.slot_duration')
-                ->join('users', 'users.id = doctors.user_id')
-                ->where('users.role', 'doctor')->where('users.status', 'active')
-                ->where('users.deleted_at', null)
-                ->orderBy('users.name')->orderBy('doctors.id')
-                ->findAll(50, $this->offset($params));
+            $doctors = (new DoctorModel())->directory(50, $this->offset($params));
+
+            // MySQL returns integer columns as strings with numberNative disabled.
+            // Keep fees as decimal values and identifiers consistent with slot responses.
+            foreach ($doctors as &$doctor) {
+                $doctor['id'] = (int) $doctor['id'];
+                $doctor['experience_years'] = (int) $doctor['experience_years'];
+                $doctor['slot_duration'] = (int) $doctor['slot_duration'];
+            }
+
+            return $doctors;
         });
     }
 

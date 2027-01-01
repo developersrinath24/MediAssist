@@ -5,10 +5,12 @@ use App\Models\AvailabilitySlotModel;
 use App\Models\DoctorModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
+use CodeIgniter\Test\FeatureTestTrait;
 
 final class DoctorAvailabilityTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;
+    use FeatureTestTrait;
 
     protected $namespace = 'App';
     private int $userId;
@@ -36,6 +38,67 @@ final class DoctorAvailabilityTest extends CIUnitTestCase
         } finally {
             ob_end_clean();
         }
+    }
+
+    private function signedIn(int $id): self
+    {
+        return $this->withSession(['user_id' => $id, 'last_activity' => time(), 'session_version' => 1]);
+    }
+
+    public function testWebPublicationAndPatientVisibility(): void
+    {
+        $this->db->table('users')->insert([
+            'name' => 'Patient', 'email' => 'visit@example.test', 'password_hash' => 'unused',
+            'role' => 'patient', 'status' => 'active',
+        ]);
+        $patient = (int) $this->db->insertID();
+        $path = 'doctor/availability';
+        $browse = "patient/doctors?date=$this->day";
+        $this->signedIn($this->userId)->get("$path?date=$this->day")->assertSee('Publish slots');
+        $this->signedIn($this->userId)->post($path, [
+            csrf_token() => csrf_hash(), 'date' => $this->day, 'start_time' => '10:00', 'end_time' => '10:30',
+        ])->assertRedirect();
+        $slot = (new AvailabilitySlotModel())->first();
+        $this->assertSame("$this->day 04:30:00", $slot['start_time']);
+        $this->signedIn($patient)->get($browse)->assertSee('10:00 AM');
+        foreach (['block', 'unblock'] as $action) {
+            $this->signedIn($this->userId)->post("$path/{$slot['id']}/$action", [
+                csrf_token() => csrf_hash(), 'date' => $this->day,
+            ])->assertRedirect();
+            $result = $this->signedIn($patient)->get($browse);
+            if ($action === 'block') {
+                $result->assertDontSee('10:00 AM');
+            } else {
+                $result->assertSee('10:00 AM');
+            }
+        }
+    }
+
+    public function testWebScheduleIsDoctorOnlyEvenOnSharedDashboard(): void
+    {
+        $this->get('doctor/availability')->assertRedirect();
+        $this->signedIn($this->userId)->get('patient/doctors')->assertStatus(403);
+        foreach (['staff', 'admin', 'patient'] as $role) {
+            $this->db->table('users')->where('id', $this->userId)->update(['role' => $role]);
+            $this->signedIn($this->userId)->get('doctor/availability')->assertStatus(403);
+            $this->signedIn($this->userId)->post('doctor/availability', [
+                csrf_token() => csrf_hash(), 'date' => $this->day, 'start_time' => '10:00', 'end_time' => '11:00',
+            ])->assertStatus(403);
+        }
+        $this->assertSame(0, $this->db->table('availability_slots')->countAll());
+    }
+
+    public function testOverlapPreservesOnlyTheTimesForCorrection(): void
+    {
+        $form = ['date' => $this->day, 'start_time' => '10:00', 'end_time' => '10:30'];
+        foreach ([1, 2] as $attempt) {
+            $response = $this->signedIn($this->userId)->post('doctor/availability', [
+                csrf_token() => csrf_hash(),
+            ] + $form);
+            $response->assertRedirect();
+        }
+        $response->assertSessionHas('scheduleTimes', ['start_time' => '10:00', 'end_time' => '10:30']);
+        $this->assertSame(1, $this->db->table('availability_slots')->countAll());
     }
 
     private function slot(): array
