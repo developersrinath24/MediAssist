@@ -1,6 +1,6 @@
 # MediAssist
 
-MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, session login, role-based dashboards, password recovery and admin user management with Excel and PDF exports. The dashboard cards for appointments, reports and the AI assistant are placeholders.
+MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT API authentication, role-based dashboards, password recovery and admin user management with Excel and PDF exports. The dashboard cards for appointments, reports and the AI assistant are placeholders.
 
 ## Run locally with Docker Desktop
 
@@ -37,6 +37,23 @@ email.SMTPCrypto = ""
 email.mailType = text
 ```
 
+For API access, generate a separate signing secret once. Run this from the repository root after building the app image. Keep the output private.
+
+```powershell
+docker compose build app
+docker compose run --rm --no-deps app php -r "echo bin2hex(random_bytes(64)), PHP_EOL;"
+```
+
+Set these values in `backend/.env`. Replace the placeholder with the generated value and leave the tracked `backend/env` secret blank. Keep an existing signing secret when upgrading.
+
+```ini
+JWT_SECRET = 'REPLACE_WITH_GENERATED_VALUE'
+JWT_ISSUER = 'mediassist'
+JWT_AUDIENCE = 'mediassist-api'
+JWT_ACCESS_TTL = 900
+JWT_REFRESH_TTL = 604800
+```
+
 ### 2. Install dependencies and start the app
 
 ```powershell
@@ -65,6 +82,32 @@ All demo accounts use your local `DEMO_USER_PASSWORD`. The seeder runs in develo
 | patient@mediassist.test | Patient | /patient |
 
 `/dashboard` redirects to the current role's dashboard. Guests are redirected to login. A signed-in user visiting a different role's dashboard receives HTTP 403. The authentication filter checks account status, current role, session version and inactivity on protected requests.
+
+## API authentication
+
+Existing installations need `docker compose exec -T -w /workspace/backend app composer install` and `docker compose exec app php backend/spark migrate` for the JWT library and refresh token table.
+
+Use `http://localhost:8080/api/v1/auth` locally. Send JSON with `Content-Type: application/json` for login and refresh. All four demo roles can use these endpoints. Browser sessions are independent.
+
+| Method and path | Input | Success (HTTP 200) |
+| --- | --- | --- |
+| POST `/login` | JSON fields `email` and `password` | `data.user` and `data.tokens` |
+| GET `/me` | `Authorization: Bearer <access_token>` | `data.user` |
+| POST `/refresh` | JSON field `refresh_token` | Replacement `data.tokens` |
+| POST `/logout` | `Authorization: Bearer <access_token>` | Revokes the current login on this device |
+
+Each login creates a separate token family. The default access token lasts up to 15 minutes. Refreshing preserves the original seven-day deadline. MySQL holds refresh token hashes and revocation history. Protected requests check the current account, session version and family.
+
+**Send only one refresh request at a time per session.** Replace both tokens together on success. Replaying a consumed refresh token revokes its entire family, including any replacement. If a refresh response is lost, sign in again. Earlier access tokens can work until expiry while the family remains active. After logout, discard both tokens.
+
+### Manual API check
+
+1. Sign in twice as one demo account. Keep the two pairs separate and private.
+2. Refresh the first pair and call `/me` with the replacement access token. Expect 200.
+3. Submit the original refresh token again. Expect 401 on replay and on subsequent use of the replacement pair.
+4. Verify the second login still returns 200 from `/me`. Log it out, then verify its access and refresh tokens both return 401.
+
+Missing JSON fields return 422, malformed JSON returns 400 and unsupported media types return 415. On 429, wait for the interval in `Retry-After`.
 
 ## Admin user management
 
@@ -98,6 +141,14 @@ To run only the admin and export tests, including account permissions, stale upd
 ```powershell
 docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverage --filter 'Admin|UserExport'
 ```
+
+Run the API suite separately with
+
+```powershell
+docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverage --filter ApiAuthenticationTest
+```
+
+The SQLite tests cover rotation, replay, logout, session isolation, expiry, account version changes and rollback on failed replacement. MySQL row locking requires a separate concurrency check. Use two independent workers against the same local database. Two simultaneous refreshes of one token should yield one 200 and one 401, leaving no active token in that family. A refresh racing logout must also leave the family inactive.
 
 ### Check the full flow with MySQL and Mailpit
 

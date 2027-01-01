@@ -77,3 +77,10 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+# JWT Authentication
+JWT_SECRET = ''
+JWT_ISSUER = 'mediassist'
+JWT_AUDIENCE = 'mediassist-api'
+JWT_ACCESS_TTL = 900
+JWT_REFRESH_TTL = 604800

@@ -29,4 +29,14 @@ class Services extends BaseService
      *     return new \CodeIgniter\Example();
      * }
      */
+
+    public static function jwtService(
+        bool $getShared = true
+    ): \App\Services\JwtService {
+        if ($getShared) {
+            return static::getSharedInstance('jwtService');
+        }
+
+        return new \App\Services\JwtService();
+    }
 }
