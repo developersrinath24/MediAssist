@@ -1,6 +1,21 @@
 # MediAssist
 
+See the [architecture diagram and threat model](docs/ARCHITECTURE.md) for the request paths, access controls, background jobs and deployment limits.
+
 ## Part D — MCP server
+
+### Authenticated Streamable HTTP
+
+Start the API and apply migrations using the steps below. Run `docker compose up -d --build mcp-http`. In MCP Inspector choose Streamable HTTP, enter `http://127.0.0.1:8091/mcp` and use the Inspector proxy with an Authorization header containing `Bearer <patient access token>`. Direct browser origins are rejected. Keep this demo on loopback. Use a TLS reverse proxy before exposing the endpoint to another machine.
+
+The HTTP process validates every request through the patient API and scopes the bearer token to that request. The API checks it again on tool calls. Both the token and patient have a 30-call budget per minute. For the official SDK smoke test, after setting the patient token in PowerShell, run
+
+```powershell
+docker compose build mcp
+docker compose run --rm -T --no-deps -e MCP_HTTP_URL=http://mcp-http:8091/mcp mcp python check.py
+```
+
+The same client supports the optional date and slot arguments documented below. Existing screenshots were recorded over stdio.
 
 Run one local stdio process per patient. The official Python SDK handles JSON-RPC and tool discovery. The server sends calls to CodeIgniter over the private Compose network. This reuses JWT verification, active account checks, ownership, application policies and database locks without giving the MCP process database credentials. Use trusted local Docker hosts only. The bridge has no published port.
 
@@ -390,3 +405,16 @@ docker compose run --rm -T --no-deps mcp python check.py YYYY-MM-DD SLOT_ID
 ```
 
 This creates two five-minute proposals. Use only a fictional local account. The default check without arguments performs read-only calls.
+
+### Part D assessment evidence — MCP Inspector CLI 2.22.0
+
+- [Patient lookups, payment and availability](docs/screenshots/mcp-inspector-http.jpg)
+- [Policy citations, proposals and follow-up reads](docs/screenshots/mcp-inspector-approvals.jpg)
+
+Chrome displays the captured Inspector CLI output with JSON text decoded, references masked and approval instructions removed. The CLI ran on the Compose network against http://mcp-http:8091/mcp using Streamable HTTP. Use the loopback URL above from the host. For example, with a short-lived local demo JWT in MEDIASSIST_TOKEN, run this in a trusted PowerShell session. The header is visible to local process monitors.
+
+```powershell
+npx --yes @modelcontextprotocol/inspector@2.22.0 --cli http://127.0.0.1:8091/mcp --transport http --header "Authorization: Bearer $env:MEDIASSIST_TOKEN" --method tools/call --tool-name get_my_consultations
+```
+
+All seven calls returned isError=false. MySQL recorded both proposals as pending. The original appointment remained confirmed and the second slot remained available. The demonstration used a disposable patient and simulated payment.
