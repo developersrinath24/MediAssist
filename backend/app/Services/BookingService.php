@@ -7,7 +7,6 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
 use DomainException;
 use RuntimeException;
-use Throwable;
 
 final class BookingService
 {
@@ -30,34 +29,7 @@ final class BookingService
         return gmdate('Y-m-d H:i:s', self::now() + self::HOLD_SECONDS);
     }
 
-    private function atomic(callable $operation): mixed
-    {
-        if (!$this->db->transBegin()) {
-            throw new RuntimeException('Cannot start booking transaction.');
-        }
-        try {
-            $result = $operation();
-            if (!$this->db->transStatus() || !$this->db->transCommit()) {
-                throw new RuntimeException('Booking transaction failed.');
-            }
-
-            return $result;
-        } catch (Throwable $e) {
-            $this->db->transRollback();
-            throw $e;
-        }
-    }
-
-    private function lock(BaseBuilder $query): ?array
-    {
-        $sql = $query->getCompiledSelect();
-        $result = $this->db->query($sql . ($this->db->DBDriver === 'MySQLi' ? ' FOR UPDATE' : ''));
-        if (!$result) {
-            throw new RuntimeException('Booking lock failed.');
-        }
-
-        return $result->getRowArray();
-    }
+    use LocksBookings;
 
     private function setSlot(int $id, string $from, string $to, string $utc): void
     {

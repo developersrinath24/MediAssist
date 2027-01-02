@@ -130,6 +130,8 @@ $routes->group('patient', [
     $routes->get('doctors', 'ScheduleController::browse');
     $routes->get('appointments', 'AppointmentController::index');
     $routes->post('appointments', 'AppointmentController::reserve');
+    $routes->post('appointments/(:segment)/verify', 'Api\V1\PaymentController::verify/$1');
+    $routes->post('appointments/(:segment)/pay', 'Api\V1\PaymentController::browser/$1');
 
 });
 
@@ -192,6 +194,9 @@ $routes->group('api/v1', [
     );
 
     // Patient directory and bookable slots.
+    $routes->post('payments/(:segment)', 'PaymentController::create/$1', ['filter' => 'apiAuth:patient']);
+    $routes->get('payments/(:segment)', 'PaymentController::show/$1', ['filter' => 'apiAuth:patient']);
+    $routes->post('webhooks/razorpay', 'PaymentController::webhook');
     $routes->post('bookings', 'BookingController::create', ['filter' => 'apiAuth:patient']);
     $routes->get('bookings', 'BookingController::index', ['filter' => 'apiAuth:patient,doctor']);
     $routes->get('bookings/(:segment)', 'BookingController::show/$1', ['filter' => 'apiAuth:patient,doctor']);

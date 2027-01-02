@@ -25,6 +25,9 @@ $title = $doctor ? 'Patient appointments' : 'My appointments';
         </a>
     </div>
     <p>Newest bookings first · India Standard Time</p>
+    <?php if ($error = session()->getFlashdata('error')): ?>
+        <p role="alert"><?= esc($error) ?></p>
+    <?php endif ?>
     <?php if ($message = session()->getFlashdata('success')): ?>
         <p class="notice" role="status"><?= esc($message) ?></p>
     <?php endif ?>
@@ -41,7 +44,12 @@ $title = $doctor ? 'Patient appointments' : 'My appointments';
                 <p class="notice">Held until <?= $local($booking['hold_expires_at'])->format('j M, g:i:s A') ?> IST
                     <strong data-deadline="<?= esc($booking['hold_expires_at'], 'attr') ?>"></strong>
                 </p>
-                <p>Payment is not yet available. This hold will expire without confirming an appointment.</p>
+                <?php if (!$doctor): ?>
+                    <form method="post" action="<?= esc(site_url('patient/appointments/' . $booking['reference'] . '/pay'), 'attr') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit">Pay with Razorpay (test)</button>
+                    </form>
+                <?php endif ?>
             <?php endif ?>
             <small>Reference <?= esc($booking['reference']) ?></small>
         </section>

@@ -52,7 +52,47 @@ function requestBooking(int $port, string $token, int $id)
     return $socket;
 }
 
+function raceWebhooks(int $port, array $row, string $secret, string $order): void
+{
+    $db = db_connect();
+    $db->table('payments')->insert([
+        'consultation_id' => $row['id'], 'order_id' => $order, 'amount' => 75000,
+        'currency' => 'INR', 'status' => 'PENDING', 'created_at' => $row['created_at'], 'updated_at' => $row['created_at'],
+    ]);
+    $body = json_encode(['event' => 'payment.captured', 'payload' => ['payment' => ['entity' => [
+        'id' => 'pay_' . $order, 'order_id' => $order, 'amount' => 75000, 'status' => 'captured',
+        'captured' => true, 'currency' => 'INR',
+    ]]]]);
+    $signature = hash_hmac('sha256', $body, $secret);
+    $sockets = [];
+    foreach ([$port, $port + 1] as $number) {
+        $socket = stream_socket_client("tcp://127.0.0.1:$number", $errno, $error, 5);
+        stream_set_timeout($socket, 15);
+        fwrite($socket, "POST /api/v1/webhooks/razorpay HTTP/1.1\r\nHost: localhost:$number\r\nConnection: close\r\n"
+            . "X-Razorpay-Signature: $signature\r\nX-Razorpay-Event-Id: evt_$order\r\nContent-Type: application/json\r\n"
+            . 'Content-Length: ' . strlen($body) . "\r\n\r\n" . $body);
+        $sockets[] = $socket;
+    }
+    foreach ($sockets as $socket) {
+        $response = stream_get_contents($socket);
+        fclose($socket);
+        requireCheck(str_contains(substr($response, 0, 20), ' 200 '), 'Webhook failed: ' . substr($response, 0, 18));
+    }
+    foreach ([
+        'payment_events' => ['object_id' => 'pay_' . $order, 'outcome' => 'SUCCEEDED'],
+        'payments' => ['order_id' => $order, 'status' => 'SUCCEEDED'],
+        'consultations' => ['id' => $row['id'], 'status' => 'CONFIRMED'],
+        'availability_slots' => ['id' => $row['slot_id'], 'status' => 'booked'],
+    ] as $table => $conditions) {
+        requireCheck($db->table($table)->where($conditions)->countAllResults() === 1, "Unexpected $table state");
+    }
+    echo "Duplicate signed deliveries returned 200/200 with one confirmation.\n";
+}
+
 $db = db_connect();
+$orders = [];
+$secret = 'test_' . bin2hex(random_bytes(24));
+putenv("RAZORPAY_WEBHOOK_SECRET=$secret");
 $accounts = $workers = $tokens = [];
 $doctor = null;
 $passed = false;
@@ -123,6 +163,8 @@ try {
             && strtotime($rows[0]['hold_expires_at'] . ' UTC') - strtotime($rows[0]['created_at'] . ' UTC') === 600,
             'Incorrect booking ownership, count or deadline.');
         echo "Slot $id: two workers waiting, HTTP 201/409, one ten-minute hold.\n";
+        $orders[] = $order = 'order_fixture' . bin2hex(random_bytes(16));
+        raceWebhooks($port, $rows[0], $secret, $order);
     }
     $passed = true;
 } catch (Throwable $e) {
@@ -131,6 +173,10 @@ try {
     foreach ($workers as $process) {
         proc_terminate($process);
         proc_close($process);
+    }
+    if ($orders) {
+        $db->table('payment_events')->whereIn('object_id', array_map(fn ($id) => 'pay_' . $id, $orders))->delete();
+        $db->table('payments')->whereIn('order_id', $orders)->delete();
     }
     if ($doctor) {
         $ids = array_column($db->table('availability_slots')->where('doctor_id', $doctor)->get()->getResultArray(), 'id');
