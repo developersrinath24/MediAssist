@@ -21,6 +21,9 @@ final class ExpireBookings extends BaseCommand
             $count += $released;
         } while ($released === 100);
         CLI::write("Expired {$count} unpaid booking(s).");
+        if (db_connect()->tableExists('payments')) {
+            service('payments')->abandon();
+        }
 
         return EXIT_SUCCESS;
     }

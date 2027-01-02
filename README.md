@@ -152,13 +152,42 @@ Patients can view their holds at `/patient/appointments`. Doctors see appointmen
 
 Competing requests lock the slot in MySQL. One succeeds and the other receives 409. Invalid fields return 422. Other users' references return 404. Browser and API requests share account limits of 10 reservation attempts and 120 reads per minute. Exceeding a limit returns 429 on the API.
 
-The hold starts in `PENDING_PAYMENT` and expires at 600 seconds. Payment and confirmation are pending future work, so every unpaid hold becomes `EXPIRED`. Patients can reclaim an eligible slot at the deadline even between cleanup runs. The Compose worker runs `php backend/spark bookings:expire` approximately every ten seconds to persist expiry and release slots. Repeated runs are safe.
+The hold starts in `PENDING_PAYMENT` and expires at 600 seconds unless a verified Razorpay capture confirms it first. Patients can reclaim an eligible slot at the deadline even between cleanup runs. The Compose worker runs `php backend/spark bookings:expire` approximately every ten seconds to persist expiry, release slots and mark unpaid orders abandoned locally.
 
 For a deployment using host cron instead of the Compose worker, adjust the project path and run this entry as a user with Docker access.
 
 ```cron
 * * * * * cd /path/to/MediAssist && docker compose exec -T app php backend/spark bookings:expire
 ```
+
+## Razorpay test payments
+
+On an existing checkout, install the locked SDK and migrate the database.
+
+```powershell
+docker compose exec -T -w /workspace/backend app composer install
+docker compose exec app php backend/spark migrate
+```
+
+1. Generate a test key pair in the Razorpay dashboard. Configure automatic capture. Put the following in the ignored `backend/.env`. Choose an independent, random webhook secret. Keep both secrets out of source control.
+
+   ```dotenv
+   RAZORPAY_KEY_ID = rzp_test_...
+   RAZORPAY_KEY_SECRET = ...
+   RAZORPAY_WEBHOOK_SECRET = ...
+   ```
+2. Register an HTTPS endpoint for `/api/v1/webhooks/razorpay` in test mode with that webhook secret. Subscribe to `payment.captured`, `order.paid` and `payment.failed`. For local testing, forward only the webhook path through a secure tunnel. Preserve the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`.
+3. Hold a slot as a patient and choose **Pay with Razorpay (test)**. Use the [Razorpay test payment options](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/). A failed attempt can reuse the same order until the hold expires.
+4. Check the patient and doctor appointment lists. A signed webhook can confirm a capture independently. After verifying a checkout signature, the server also fetches the payment from Razorpay in case delivery is delayed. Both paths require a captured payment matching the order, fee in paise and INR currency before the hold expires. Duplicate events and older failures cannot reverse a confirmation. Check payment_events separately to verify webhook delivery.
+5. Run `docker compose exec app php backend/spark payments:reconcile` to compare local payments with Razorpay orders. The command reports discrepancies with a nonzero exit and makes no changes. Investigate missing order IDs, `REVIEW` payments and `MISMATCH` or `UNMATCHED` events in the dashboard. Expiry closes checkout locally. A late capture requires manual review and cannot take another patient's slot. Refund automation is pending.
+
+| Endpoint | Contract |
+| --- | --- |
+| POST `/api/v1/payments/{booking_reference}` | Owning patient's bearer token, empty body. Returns key_id, order_id, amount in paise, currency and Unix expiry. |
+| GET `/api/v1/payments/{booking_reference}` | Owning patient's bearer token. Returns amount, currency and local status. |
+| POST `/api/v1/webhooks/razorpay` | Raw signed event. One log entry per verified event ID. |
+
+Invalid signatures return 400. Missing authentication returns 401, wrong roles 403, inaccessible bookings 404, closed checkout 409, unexpected checkout fields 422, throttling 429 and unavailable gateway configuration 503.
 
 ## Admin user management
 
@@ -203,7 +232,7 @@ The SQLite tests cover rotation, replay, logout, session isolation, expiry, acco
 
 ### Check booking concurrency
 
-Run this only on the migrated local development database. Two HTTP workers compete for one locked slot. The script verifies one 201, one 409 and one matching ten-minute hold, then removes its temporary records. The PHPUnit suite separately checks the deadline at 599 and 600 seconds, rollback, permissions and rebooking.
+Run this only on the migrated local development database. Two HTTP workers compete for one locked slot. The script verifies one 201, one 409 and one matching ten-minute hold. It sends duplicate signed synthetic Razorpay events to the workers, checks for a single confirmation and removes its temporary records. PHPUnit uses a local gateway double. Neither test moves money.
 
 ```powershell
 docker compose exec -T -w /workspace/backend app php tests/integration/booking_race.php --local-mysql

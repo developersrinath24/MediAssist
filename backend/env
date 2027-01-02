@@ -16,6 +16,11 @@
 
 # CI_ENVIRONMENT = production
 
+# Razorpay sandbox only. Fill in backend/.env, never commit credentials.
+# RAZORPAY_KEY_SECRET =
+# RAZORPAY_KEY_ID =
+# RAZORPAY_WEBHOOK_SECRET =
+
 #--------------------------------------------------------------------
 # APP
 #--------------------------------------------------------------------
