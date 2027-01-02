@@ -165,4 +165,31 @@ final class AssistantTest extends CIUnitTestCase
         $this->expectExceptionMessage('VOICE');
         $voice->finish($user, 'abc', 'conv_123', 'ended', 'overwrite');
     }
+
+    public function testVoiceAuthorizationConsentAndAdminReview(): void
+    {
+        $user = $this->accounts['patient']['id'];
+        $path = 'patient/assistant/voice/';
+        foreach (['doctor', 'staff', 'admin'] as $role) {
+            foreach (['start', 'finish'] as $action) {
+                $this->asRole($role)->post($path . $action, [csrf_token() => csrf_hash()])->assertStatus(403);
+            }
+        }
+        foreach (['private', 'shared'] as $ref) {
+            $this->db->table('voice_sessions')->insert(['user_id' => $user, 'reference' => $ref,
+                'created_at' => gmdate('Y-m-d H:i:s', time() - 30), 'duration_seconds' => 0, 'status' => 'started']);
+            $data = ['reference' => $ref, 'conversation' => 'conv_' . $ref, 'status' => 'ended',
+                'transcript' => $ref === 'shared' ? 'Appointment link <script>alert(1)</script>' : ''];
+            $this->asRole('second')->post($path . 'finish', $data + [csrf_token() => csrf_hash()]);
+            $this->seeInDatabase('voice_sessions', ['reference' => $ref, 'status' => 'started']);
+            $this->asRole('patient')->post($path . 'finish', $data + [csrf_token() => csrf_hash()])
+                ->assertJSONFragment(['saved' => true]);
+        }
+        $this->seeInDatabase('voice_sessions', ['conversation_id' => 'conv_private', 'transcript' => null]);
+        $page = $this->asRole('admin')->get('admin/assistant');
+        $page->assertSee('Appointment link');
+        self::assertStringNotContainsString('<script>alert(1)</script>', $page->getBody());
+        self::assertStringContainsString('&lt;script&gt;', $page->getBody());
+        $page->assertSee('No transcript saved');
+    }
 }

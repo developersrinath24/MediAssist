@@ -38,10 +38,15 @@ Avoid sharing private health details.</div>
 </section></div>
 <aside class="col-lg-4"><section class="voice p-4 rounded-4">
 <h2 class="h4">Voice conversation</h2>
-<p class="small">ElevenLabs processes audio. Use voice for general questions and navigation. Return to chat for account changes.</p>
+<p class="small">ElevenLabs processes and may retain call audio and transcripts. The checkbox below controls only the copy saved in MediAssist. Use fictional details in this demo.</p>
 <p role="status" id="state"><?= $voice ? 'Ready' : 'Voice is not configured.' ?></p>
 <label class="small mb-3"><input type="checkbox" id="share"> Save a transcript for admin review</label>
 <div class="d-flex gap-2"><button class="btn btn-light" id="talk" <?= $voice ? '' : 'disabled' ?>>Start voice</button>
 <button class="btn btn-outline-light" id="mute" disabled>Mute</button></div>
-<div class="mt-3" id="transcript" role="log"></div></section></aside></div>
+<div class="mt-3" id="transcript" role="log"></div>
+<form id="voice-text" hidden class="mt-3">
+<label for="utterance" class="small mb-2">Type to the voice agent</label>
+<div class="d-flex gap-2"><input class="form-control rounded-pill" id="utterance" maxlength="500" required autocomplete="off">
+<button class="btn btn-light rounded-pill">Ask</button></div>
+</form></section></aside></div>
 </main><script src="<?= base_url('assets/agent/voice.js') ?>"></script></body></html>

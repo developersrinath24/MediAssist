@@ -20,7 +20,11 @@ final class Voice
             . rawurlencode(env('ELEVENLABS_AGENT_ID')));
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8,
             CURLOPT_HTTPHEADER => ['xi-api-key: ' . env('ELEVENLABS_API_KEY')]]);
-        $url = json_decode((string) curl_exec($ch), true)['signed_url'] ?? '';
+        $data = json_decode((string) curl_exec($ch), true);
+        if (($data['detail']['status'] ?? '') === 'missing_permissions') {
+            throw new DomainException('VOICE_PERMISSION');
+        }
+        $url = $data['signed_url'] ?? '';
         if (curl_getinfo($ch, CURLINFO_HTTP_CODE) !== 200 || !str_starts_with($url, 'wss://')) {
             throw new DomainException('VOICE');
         }

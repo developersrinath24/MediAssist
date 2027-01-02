@@ -25,6 +25,8 @@ final class AssistantController extends BaseController
             $data = $operation($user);
         } catch (\Throwable $e) {
             $data = ['error' => match ($e->getMessage()) {
+                'VOICE_PERMISSION' => 'Voice access is not enabled for this service key. Please contact the administrator.',
+                'VOICE' => 'The voice service is unavailable. Try again later.',
                 'BUDGET' => 'Daily chat allowance reached. Please use My appointments.',
                 'EXPIRED' => 'This approval has expired or was already used.',
                 'RATE' => 'Please wait a minute before trying again.',
