@@ -2,6 +2,27 @@
 
 MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT authentication, role-based access, password recovery, doctor availability, bookings, Razorpay test payments and refunds, user management and admin reports.
 
+## Care assistant and booking
+
+Patients can browse a seven-day calendar, jump to a doctor's next opening and review payment deadlines in My appointments. Open **Patient → AI Assistant** for scheduling help. With no provider keys, local commands work without an LLM. Try `Slots YYYY-MM-DD`, `Book slot 12` with an actual slot ID, `My appointments`, `Status <reference>`, `Cancel <reference>` or `Refunds`. Times are IST. The knowledge tool searches three curated policy entries. It does not search clinical records or a vector database.
+
+For an existing Docker installation, run these commands from the project root. Rebuild the assets after changing frontend dependencies or voice.js. The generated Bootstrap and SDK files are ignored by Git.
+
+```powershell
+docker compose exec -T -w /workspace/backend app composer install
+docker compose exec app php backend/spark migrate
+docker compose run --rm -T assets
+```
+
+### Enable external providers for fictional test accounts
+
+1. Set `OPENAI_API_KEY` in the ignored `backend/.env` for gpt-4o-mini chat. Messages, recent session history, first name, upcoming appointment context and requested tool results may leave the app. Never use real patient information in this demo.
+2. Create a private ElevenLabs conversational agent. Paste [the prompt](docs/agent-prompt.md), use the disclaimer as its greeting and enable signed URL authentication. Configure English, a five-minute limit, transcript and agent response events, and two client tools named `open_booking_page` and `show_my_consultations` with no arguments. These display navigation links. Dynamic variables are `language` and `patient_alias`. Restrict allowed origins to your app and review provider data retention before testing.
+3. Set `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID` in `backend/.env`. Reload the patient page on localhost or HTTPS. Test microphone denial, start, listening, speaking, mute, both links, disconnect, timeout and stop. Audio goes to ElevenLabs. The browser supplies the conversation ID and optional transcript on finish. Abrupt tab closure may leave a started record. Review the latest 50 sessions under **Admin → AI usage**. Transcripts may contain sensitive information despite basic redaction.
+4. Check a text tool result, reject a hold, approve another and finish payment only through My appointments. A proposal expires after five minutes. Approval is patient-bound and single-use. No slot is reserved until approval. The ten-minute payment clock starts at reservation.
+
+Chat allows four model steps, one delayed retry per transient failure and eight seconds per attempt. Session history is limited to four pairs and 4,000 JSON bytes. `AI_DAILY_TOKENS` defaults to 50,000 per user per UTC day. Each attempt reserves request bytes plus 1,024 until usage is known. Missing usage keeps the reservation for the day. Admin metrics count provider attempts, including retries. USD estimates assume $0.15 per million input tokens and $0.60 per million output tokens. Voice usage is separate. The automated tests simulate provider responses. Live voice safety depends on the configured agent prompt. The text filters are heuristic and are unsuitable for clinical triage.
+
 ## Run locally with Docker Desktop
 
 Use Docker Compose v2 with Linux containers. Run these PowerShell commands from the repository root. Use fictional accounts and images only.
@@ -59,6 +80,7 @@ JWT_REFRESH_TTL = 604800
 ```powershell
 docker compose build app
 docker compose run --rm --no-deps app composer install --working-dir=backend
+docker compose run --rm -T assets
 docker compose up -d app db mailpit
 docker compose ps
 docker compose exec app php backend/spark migrate

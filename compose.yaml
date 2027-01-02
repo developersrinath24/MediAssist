@@ -1,4 +1,11 @@
 services:
+  assets:
+    image: node:22-alpine
+    profiles: ["build"]
+    working_dir: /workspace/frontend
+    volumes:
+      - .:/workspace
+    command: ["sh", "-c", "npm ci && npm run build"]
   app:
     build: .
     image: ${COMPOSE_PROJECT_NAME:-mediassist}-app

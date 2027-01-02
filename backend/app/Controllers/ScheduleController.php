@@ -52,8 +52,13 @@ final class ScheduleController extends BaseController
         $more = count($doctors) > 8;
         $doctors = array_slice($doctors, 0, 8);
         $byDoctor = [];
+        $next = [];
         if ($doctors) {
             [$from, $to] = $data['range'];
+            $next = array_column((new AvailabilitySlotModel())->bookable()
+                ->select('doctor_id, MIN(start_time) AS next_time')
+                ->whereIn('doctor_id', array_column($doctors, 'id'))->where('start_time >=', $to)
+                ->groupBy('doctor_id')->findAll(), 'next_time', 'doctor_id');
             $slots = (new AvailabilitySlotModel())->bookable()->select('id, doctor_id, start_time, end_time')
                 ->whereIn('doctor_id', array_column($doctors, 'id'))
                 ->where('start_time >=', $from)->where('start_time <', $to)
@@ -63,7 +68,7 @@ final class ScheduleController extends BaseController
             }
         }
 
-        return view('schedule/index', $data + compact('doctors', 'byDoctor', 'more', 'page'));
+        return view('schedule/index', $data + compact('doctors', 'byDoctor', 'more', 'page', 'next'));
     }
 
     public function publish()

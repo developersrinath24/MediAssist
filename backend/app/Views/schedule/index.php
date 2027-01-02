@@ -20,14 +20,17 @@ $times = session()->getFlashdata('scheduleTimes') ?? [];
     <title><?= $title ?> | MediAssist</title>
     <link rel="stylesheet" href="<?= esc(base_url('assets/css/schedule.css'), 'attr') ?>">
 </head>
-<body>
+<body class="<?= $doctor ? '' : 'care' ?>">
 <header><nav>
     <a class="brand" href="<?= esc(site_url('dashboard'), 'attr') ?>">MediAssist</a>
     <a href="<?= esc(site_url('dashboard'), 'attr') ?>">← Dashboard</a>
 </nav></header>
 <main>
-    <div class="row">
+    <div class="row hero">
         <h1><?= $title ?></h1><span class="zone">India Standard Time · UTC+05:30</span>
+        <?php if (!$doctor): ?>
+            <ol class="steps"><li>Choose a time</li><li>Hold for 10 minutes</li><li>Pay to confirm</li></ol>
+        <?php endif ?>
     </div>
     <?php if ($warning = $error ?? session()->getFlashdata('error')): ?>
         <p class="alert" role="alert"><?= esc($warning) ?></p>
@@ -99,19 +102,31 @@ $times = session()->getFlashdata('scheduleTimes') ?? [];
             </section>
         </div>
     <?php else: ?>
-        <p>Choose a time to hold for 10 minutes. Unpaid holds expire automatically.
+        <div class="week" aria-label="Choose a date">
+            <?php for ($i = 0; $i < 7; $i++): $d = $day->modify("+$i days"); ?>
+                <a <?= !$i ? 'aria-current="date"' : '' ?> href="<?= $link($d->format('Y-m-d'), $page) ?>">
+                    <?= $d->format('D') ?><strong><?= $d->format('j') ?></strong><?= $d->format('M') ?>
+                </a>
+            <?php endfor ?>
+        </div>
+        <p class="row">Choose a time to hold for 10 minutes. Unpaid holds expire automatically.
+            <a href="<?= site_url('patient/assistant') ?>">Ask the assistant</a>
             <a href="<?= esc(site_url('patient/appointments'), 'attr') ?>">My appointments</a>
         </p>
         <?php if (!$doctors): ?><section>No doctors found on this page.</section><?php endif ?>
         <?php foreach ($doctors as $person): ?>
-            <section>
+            <section class="profile" id="doctor-<?= (int) $person['id'] ?>">
                 <div class="row">
-                    <h2><?= esc($person['doctor_name']) ?></h2>
+                    <h2><span class="avatar" aria-hidden="true"><?= esc(mb_strtoupper(mb_substr(preg_replace('/^Dr\.?\s+/i', '', $person['doctor_name']), 0, 1))) ?></span><?= esc($person['doctor_name']) ?></h2>
                     <b><?= esc($person['currency']) ?> <?= esc(number_format((float) $person['consultation_fee'], 2)) ?> · <?= (int) $person['slot_duration'] ?> min</b>
                 </div>
                 <p><?= esc(implode(' · ', array_filter([$person['specialization'], $person['qualification'], $person['experience_years'] . ' years of experience']))) ?></p>
                 <?php if (empty($byDoctor[$person['id']])): ?>
                     <p>No available times on this day.</p>
+                    <?php if (isset($next[$person['id']])):
+                        $soon = (new DateTimeImmutable($next[$person['id']], new DateTimeZone('UTC')))->setTimezone($zone); ?>
+                        <a class="soon" href="<?= $link($soon->format('Y-m-d'), $page) ?>#doctor-<?= (int) $person['id'] ?>">Next opening · <?= $soon->format('D, j M · g:i A') ?> →</a>
+                    <?php endif ?>
                 <?php else: ?>
                     <form method="post" action="<?= esc(site_url('patient/appointments'), 'attr') ?>">
                     <?= csrf_field() ?>

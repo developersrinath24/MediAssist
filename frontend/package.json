@@ -1,0 +1,14 @@
+{
+  "name": "mediassist-agent",
+  "private": true,
+  "scripts": {
+    "build": "esbuild voice.js --bundle --minify --outdir=../backend/public/assets/agent --legal-comments=linked"
+  },
+  "dependencies": {
+    "@elevenlabs/client": "1.45.0",
+    "bootstrap": "^5.3.8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

@@ -12,13 +12,13 @@ $title = $doctor ? 'Patient appointments' : 'My appointments';
     <title><?= $title ?> | MediAssist</title>
     <link rel="stylesheet" href="<?= esc(base_url('assets/css/schedule.css'), 'attr') ?>">
 </head>
-<body>
+<body class="<?= $doctor ? '' : 'care' ?>">
 <header><nav>
     <a class="brand" href="<?= esc(site_url('dashboard'), 'attr') ?>">MediAssist</a>
     <a href="<?= esc(site_url('dashboard'), 'attr') ?>">← Dashboard</a>
 </nav></header>
 <main>
-    <div class="row">
+    <div class="row hero">
         <h1><?= $title ?></h1>
         <a href="<?= esc(site_url($doctor ? 'doctor/availability' : 'patient/doctors'), 'attr') ?>">
             <?= $doctor ? 'Manage availability' : 'Find a doctor' ?>
@@ -33,7 +33,7 @@ $title = $doctor ? 'Patient appointments' : 'My appointments';
     <?php endif ?>
     <?php if (!$bookings): ?><section>No appointments on this page.</section><?php endif ?>
     <?php foreach ($bookings as $booking): ?>
-        <section>
+        <section class="<?= esc(strtolower($booking['status']), 'attr') ?>">
             <div class="row">
                 <h2><?= esc($doctor ? $booking['patient_name'] : $booking['doctor_name']) ?></h2>
                 <strong class="booking-state"><?= esc(ucfirst(strtolower(str_replace('_', ' ', $booking['status'])))) ?></strong>

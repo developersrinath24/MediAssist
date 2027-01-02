@@ -36,6 +36,7 @@ $routes->group('admin', [
     );
 
     $routes->get('reports', 'Admin\ReportController::index');
+    $routes->get('assistant', 'AssistantController::admin');
     $routes->get('reports/export/excel', 'Admin\ReportController::excel');
     $routes->get('reports/export/pdf', 'Admin\ReportController::pdf');
 
@@ -132,6 +133,11 @@ $routes->group('patient', [
 
     $routes->get('/', 'DashboardController::patient');
     $routes->get('doctors', 'ScheduleController::browse');
+    $routes->get('assistant', 'AssistantController::index');
+    $routes->post('assistant/chat', 'AssistantController::chat');
+    $routes->post('assistant/decision', 'AssistantController::decision');
+    $routes->post('assistant/voice/start', 'AssistantController::start');
+    $routes->post('assistant/voice/finish', 'AssistantController::finish');
     $routes->get('appointments', 'AppointmentController::index');
     $routes->post('appointments', 'AppointmentController::reserve');
     $routes->post('appointments/(:segment)/cancel', 'Api\V1\CancellationController::browser/$1');
