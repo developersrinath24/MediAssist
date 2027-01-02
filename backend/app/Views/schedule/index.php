@@ -99,7 +99,9 @@ $times = session()->getFlashdata('scheduleTimes') ?? [];
             </section>
         </div>
     <?php else: ?>
-        <p>Select a time to highlight it. This does not reserve an appointment.</p>
+        <p>Choose a time to hold for 10 minutes. Unpaid holds expire automatically.
+            <a href="<?= esc(site_url('patient/appointments'), 'attr') ?>">My appointments</a>
+        </p>
         <?php if (!$doctors): ?><section>No doctors found on this page.</section><?php endif ?>
         <?php foreach ($doctors as $person): ?>
             <section>
@@ -111,14 +113,19 @@ $times = session()->getFlashdata('scheduleTimes') ?? [];
                 <?php if (empty($byDoctor[$person['id']])): ?>
                     <p>No available times on this day.</p>
                 <?php else: ?>
+                    <form method="post" action="<?= esc(site_url('patient/appointments'), 'attr') ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="date" value="<?= esc($date, 'attr') ?>">
                     <fieldset>
                         <legend>Available times<span class="sr-only"> for <?= esc($person['doctor_name']) ?></span></legend>
                         <?php foreach ($byDoctor[$person['id']] as $slot): ?>
-                            <label class="choice"><input type="radio" name="visit" value="<?= (int) $slot['id'] ?>">
+                            <label class="choice"><input type="radio" name="slot_id" required value="<?= (int) $slot['id'] ?>">
                                 <span><?= esc($rangeLabel($slot)) ?></span>
                             </label>
                         <?php endforeach ?>
                     </fieldset>
+                    <button class="primary reserve">Hold for 10 minutes</button>
+                    </form>
                 <?php endif ?>
             </section>
         <?php endforeach ?>

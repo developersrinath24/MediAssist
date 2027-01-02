@@ -120,6 +120,23 @@ class AvailabilitySlotModel extends Model
             ->findAll();
     }
 
+    public function bookable(): self
+    {
+        // Expired holds can be reclaimed before the cleanup worker next runs.
+        $due = $this->db->table('consultations')->select('slot_id')
+            ->where(['active' => 1, 'status' => 'PENDING_PAYMENT'])
+            ->where('hold_expires_at <=', \CodeIgniter\I18n\Time::now('UTC')->toDateTimeString());
+
+        return $this->where('availability_slots.start_time >=', \App\Services\BookingService::earliestStart())
+            ->groupStart()
+                ->where('availability_slots.status', self::STATUS_AVAILABLE)
+                ->orGroupStart()
+                    ->where('availability_slots.status', self::STATUS_HELD)
+                    ->whereIn('availability_slots.id', $due)
+                ->groupEnd()
+            ->groupEnd();
+    }
+
     public function getAvailableSlots(
         string $from,
         string $to,
@@ -127,7 +144,7 @@ class AvailabilitySlotModel extends Model
         int $limit = 50,
         int $offset = 0
     ): array {
-        $this->select(
+        $this->bookable()->select(
             'availability_slots.id,
              availability_slots.doctor_id,
              availability_slots.start_time,
@@ -148,14 +165,6 @@ class AvailabilitySlotModel extends Model
             ->where('users.role', 'doctor')
             ->where('users.status', 'active')
             ->where('users.deleted_at', null)
-            ->where(
-                'availability_slots.status',
-                self::STATUS_AVAILABLE
-            )
-            ->where(
-                'availability_slots.start_time >',
-                gmdate('Y-m-d H:i:s')
-            )
             ->where(
                 'availability_slots.start_time >=',
                 $from

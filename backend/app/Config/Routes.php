@@ -112,6 +112,7 @@ $routes->group('doctor/availability', ['filter' => 'auth:doctor'], static functi
 });
 
 // Doctor and staff routes
+$routes->get('doctor/appointments', 'AppointmentController::index', ['filter' => 'auth:doctor']);
 $routes->group('doctor', [
     'filter' => 'auth:doctor,staff',
 ], static function ($routes) {
@@ -127,6 +128,8 @@ $routes->group('patient', [
 
     $routes->get('/', 'DashboardController::patient');
     $routes->get('doctors', 'ScheduleController::browse');
+    $routes->get('appointments', 'AppointmentController::index');
+    $routes->post('appointments', 'AppointmentController::reserve');
 
 });
 
@@ -189,6 +192,10 @@ $routes->group('api/v1', [
     );
 
     // Patient directory and bookable slots.
+    $routes->post('bookings', 'BookingController::create', ['filter' => 'apiAuth:patient']);
+    $routes->get('bookings', 'BookingController::index', ['filter' => 'apiAuth:patient,doctor']);
+    $routes->get('bookings/(:segment)', 'BookingController::show/$1', ['filter' => 'apiAuth:patient,doctor']);
+
     $routes->get('doctors', 'AvailabilityController::doctors', ['filter' => 'apiAuth:patient']);
     $routes->get('slots', 'AvailabilityController::available', ['filter' => 'apiAuth:patient']);
 

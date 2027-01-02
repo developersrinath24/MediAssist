@@ -207,6 +207,9 @@
                                 <a href="<?= esc(site_url('doctor/availability'), 'attr') ?>" class="btn btn-outline-success">Manage availability</a>
                             <?php elseif ($role === 'patient' && $feature['title'] === 'Find a Doctor'): ?>
                                 <a href="<?= esc(site_url('patient/doctors'), 'attr') ?>" class="btn btn-outline-success">Browse doctors</a>
+                            <?php elseif (($role === 'doctor' && $feature['title'] === 'Appointments') ||
+                                ($role === 'patient' && $feature['title'] === 'My Appointments')): ?>
+                                <a href="<?= esc(site_url($role . '/appointments'), 'attr') ?>" class="btn btn-outline-success">View appointments</a>
                             <?php elseif ($role !== 'staff' || $feature['title'] !== 'Availability'): ?>
 
                                 <span class="badge text-bg-light">

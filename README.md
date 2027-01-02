@@ -1,6 +1,6 @@
 # MediAssist
 
-MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT API authentication, role-based dashboards, password recovery and admin user management with Excel and PDF exports. The dashboard cards for appointments, reports and the AI assistant are placeholders.
+MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT API authentication, role-based dashboards, password recovery, admin user management with Excel and PDF exports, doctor schedules and appointment holds. Reports and the AI assistant remain placeholders.
 
 ## Run locally with Docker Desktop
 
@@ -59,9 +59,10 @@ JWT_REFRESH_TTL = 604800
 ```powershell
 docker compose build app
 docker compose run --rm --no-deps app composer install --working-dir=backend
-docker compose up -d
+docker compose up -d app db mailpit
 docker compose ps
 docker compose exec app php backend/spark migrate
+docker compose up -d booking-expiry
 docker compose exec app php backend/spark migrate:status
 docker compose exec app php backend/spark db:seed UserSeeder
 docker compose exec app php backend/spark db:seed DoctorSeeder
@@ -116,7 +117,7 @@ For an existing installation, run `docker compose exec app php backend/spark mig
 
 - Doctors open [Manage availability](http://localhost:8080/doctor/availability), select a day and publish a future time range. The range must contain whole consultations. For the demo doctor, 10 AM to noon creates four 30-minute slots.
 - Doctors can block or unblock their own future slots. Held, booked and elapsed times cannot be changed here. Staff share the dashboard but cannot manage availability.
-- Patients open [Browse doctors](http://localhost:8080/patient/doctors), choose a day and highlight an available time. The selection is temporary and creates no booking or payment.
+- Patients open [Browse doctors](http://localhost:8080/patient/doctors), choose a day, select a time and submit the form to hold it for ten minutes.
 
 Browser forms use session authentication and CSRF protection. The API uses bearer authentication. Dates and clock inputs use Asia/Kolkata. Timestamps in storage and API results use UTC.
 
@@ -130,6 +131,34 @@ Browser forms use session authentication and CSRF protection. The API uses beare
 | PATCH `/api/v1/doctor/slots/{id}/unblock` | Doctor | Owned blocked slot |
 
 Publication returns 201 for a complete batch. Overlap and state conflicts return 409. Invalid dates and incomplete time ranges return 422. A slot owned by a different doctor returns 404.
+
+## Appointment booking
+
+For an existing checkout with dependencies installed, start the app and database, apply the consultations migration and start the expiry worker.
+
+```powershell
+docker compose up -d --build app db
+docker compose exec app php backend/spark migrate
+docker compose up -d booking-expiry
+```
+
+Patients can view their holds at `/patient/appointments`. Doctors see appointments for their own slots at `/doctor/appointments`. Only slots at least ten minutes away are offered, so the entire hold fits before the consultation. The server records the doctor's current fee and currency when the hold starts.
+
+| JWT endpoint | Access and result |
+| --- | --- |
+| POST `/api/v1/bookings` | Patients send JSON such as `{"slot_id":12}`. A 201 response includes the booking reference and UTC deadline. |
+| GET `/api/v1/bookings?page=1` | Patient or doctor history, newest first, 20 per page |
+| GET `/api/v1/bookings/{reference}` | Owning patient or doctor only |
+
+Competing requests lock the slot in MySQL. One succeeds and the other receives 409. Invalid fields return 422. Other users' references return 404. Browser and API requests share account limits of 10 reservation attempts and 120 reads per minute. Exceeding a limit returns 429 on the API.
+
+The hold starts in `PENDING_PAYMENT` and expires at 600 seconds. Payment and confirmation are pending future work, so every unpaid hold becomes `EXPIRED`. Patients can reclaim an eligible slot at the deadline even between cleanup runs. The Compose worker runs `php backend/spark bookings:expire` approximately every ten seconds to persist expiry and release slots. Repeated runs are safe.
+
+For a deployment using host cron instead of the Compose worker, adjust the project path and run this entry as a user with Docker access.
+
+```cron
+* * * * * cd /path/to/MediAssist && docker compose exec -T app php backend/spark bookings:expire
+```
 
 ## Admin user management
 
@@ -171,6 +200,14 @@ docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverag
 ```
 
 The SQLite tests cover rotation, replay, logout, session isolation, expiry, account version changes and rollback on failed replacement. MySQL row locking requires a separate concurrency check. Use two independent workers against the same local database. Two simultaneous refreshes of one token should yield one 200 and one 401, leaving no active token in that family. A refresh racing logout must also leave the family inactive.
+
+### Check booking concurrency
+
+Run this only on the migrated local development database. Two HTTP workers compete for one locked slot. The script verifies one 201, one 409 and one matching ten-minute hold, then removes its temporary records. The PHPUnit suite separately checks the deadline at 599 and 600 seconds, rollback, permissions and rebooking.
+
+```powershell
+docker compose exec -T -w /workspace/backend app php tests/integration/booking_race.php --local-mysql
+```
 
 ### Check the full flow with MySQL and Mailpit
 

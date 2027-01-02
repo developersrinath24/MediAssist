@@ -25,6 +25,9 @@ button:hover, .choice:hover span { background: #e8f7f3; }
 .primary, .choice input:checked + span { background: #08766b; color: white; border-color: #08766b; }
 .primary { width: 100%; }
 .primary:hover { background: #045951; }
+.reserve { max-width: 260px; margin-top: 18px; }
+.booking-state { background: #edf8f5; color: #076b62; border-radius: 16px; padding: 5px 14px; }
+small { overflow-wrap: anywhere; color: #496569; }
 .counts { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; margin: 18px 0; padding: 16px; background: #edf8f5; border-radius: 12px; }
 .counts strong { display: block; color: #076b62; font-size: 1.4rem; }
 .slot { display: grid; grid-template-columns: 2fr 1fr 100px; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid #dde8e6; }
