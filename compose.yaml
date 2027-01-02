@@ -1,4 +1,10 @@
 services:
+  mcp-http:
+    build: ./mcp
+    command: ["python", "remote.py"]
+    ports:
+      - "127.0.0.1:8091:8091"
+    depends_on: [app]
   mcp:
     profiles: [tools]
     build: ./mcp

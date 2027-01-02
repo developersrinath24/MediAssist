@@ -4,12 +4,19 @@ import os
 import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamablehttp_client
 
 
 async def check():
     params = StdioServerParameters(command=sys.executable, args=["server.py"],
                                   env={"MEDIASSIST_TOKEN": os.environ["MEDIASSIST_TOKEN"]})
-    async with stdio_client(params) as streams, ClientSession(*streams) as client:
+    url = os.getenv("MCP_HTTP_URL")
+    transport = stdio_client(params)
+    if url:
+        if url != "http://mcp-http:8091/mcp":
+            raise ValueError("Use the local Compose MCP endpoint")
+        transport = streamablehttp_client(url, headers={"Authorization": "Bearer " + os.environ["MEDIASSIST_TOKEN"]})
+    async with transport as streams, ClientSession(*streams[:2]) as client:
         await client.initialize()
         tools = await client.list_tools()
         print([tool.name for tool in tools.tools])

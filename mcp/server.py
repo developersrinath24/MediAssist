@@ -1,6 +1,7 @@
 """One authenticated patient per stdio process."""
 import json
 import os
+from contextvars import ContextVar
 from pathlib import Path
 
 import anyio
@@ -10,6 +11,7 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 
 server = Server("mediassist")
+caller = ContextVar("caller", default=os.getenv("MEDIASSIST_TOKEN"))
 guide = "mediassist://clinic/faq"
 reference = {"reference": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}
 catalog = {
@@ -36,7 +38,7 @@ async def call(name, arguments):
         with anyio.fail_after(10):
             async with httpx.AsyncClient(timeout=8, trust_env=False) as client:
                 response = await client.post("http://app:8080/index.php/api/v1/mcp",
-                    headers={"Authorization": "Bearer " + os.environ["MEDIASSIST_TOKEN"]},
+                    headers={"Authorization": "Bearer " + caller.get()},
                     json={"name": name, "arguments": arguments})
             if response.status_code != 200:
                 raise ValueError({401: "Login required", 403: "Patient access required",
