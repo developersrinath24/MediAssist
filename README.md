@@ -2,6 +2,13 @@
 
 ## Continuous integration
 
+Assessment screenshots from the first successful workflow runs
+
+- [PR #17 checks](docs/screenshots/ci-pr.jpg) · [GitHub run](https://github.com/developersrinath24/MediAssist/actions/runs/53334747599)
+- [Merged main checks](docs/screenshots/ci-main.jpg) · [GitHub run](https://github.com/developersrinath24/MediAssist/actions/runs/53334757833)
+
+Both runs passed with Node 20 deprecation warnings. The follow-up updates checkout and setup-node to v7.
+
 [MediAssist CI](.github/workflows/ci.yml) runs on pull requests, pushes to main and manual dispatch. The PHP job installs locked dependencies and runs PHPUnit with SQLite. The frontend job builds the ElevenLabs bundle and runs voice control tests. The retrieval job downloads the embedding model and runs ingestion tests and the golden set. The MCP job validates Compose and imports the server and client without starting a patient session.
 
 These checks use disposable runners without provider credentials. The MySQL concurrency demo and live provider checks run separately. For submission evidence, open the PR checks and capture the completed GitHub Actions run with its commit and job results.
