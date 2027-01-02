@@ -378,3 +378,15 @@ Reset links expire after 15 minutes. A newer request replaces the previous link.
 - Session files, throttle counters and profile uploads use local storage. Multiple app servers would require shared storage or equivalent services.
 - The debug toolbar is disabled because it can retain form submissions. Treat any existing files under `backend/writable/debugbar` as sensitive.
 - The registration form loads Bootstrap and jQuery from CDNs. Internet access is required for the styling and live email check.
+
+### Live MCP evidence
+
+[Python SDK client output](docs/screenshots/mcp-client.png) and [matching audit rows](docs/screenshots/mcp-audit.png) show the same local run. The screenshots display captured stdout and MySQL results in Chrome. The audit is newest first. The invalid call checks patient ID injection. Both proposals stayed pending and follow-up reads verified the original state.
+
+For the extended check rebuild the MCP image and authenticate as a disposable patient with exactly one upcoming confirmed visit and a simulated SUCCEEDED payment of 76525 paise. Choose a different available slot visible on the requested date. Run the following with the ISO date and slot ID from your fixture.
+
+```powershell
+docker compose run --rm -T --no-deps mcp python check.py YYYY-MM-DD SLOT_ID
+```
+
+This creates two five-minute proposals. Use only a fictional local account. The default check without arguments performs read-only calls.
