@@ -80,6 +80,7 @@ class Filters extends BaseFilters
                     'api/v1/auth/refresh',
                     'api/v1/auth/logout',
                     'api/v1/bookings',
+                    'api/v1/bookings/[0-9a-f]{32}/cancel',
                     'api/v1/payments/[0-9a-f]{32}',
                     'api/v1/webhooks/razorpay',
                     'api/v1/doctor/slots',

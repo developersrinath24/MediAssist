@@ -19,6 +19,11 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
+    public static function cancellations(bool $getShared = true): \App\Services\CancellationService
+    {
+        return $getShared ? static::getSharedInstance('cancellations') : new \App\Services\CancellationService();
+    }
+
     public static function payments(bool $getShared = true): \App\Services\PaymentService
     {
         return $getShared ? static::getSharedInstance('payments') : new \App\Services\PaymentService();

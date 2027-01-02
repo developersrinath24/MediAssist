@@ -38,4 +38,20 @@ class RazorpayGateway
     {
         return $this->client()->payment->fetch($id)->toArray();
     }
+
+    public function refund(string $payment, int $amount, string $reference): array
+    {
+        $capture = $this->client()->payment->fetch($payment);
+        if ($capture->status !== 'captured' || $capture->amount !== $amount
+            || $capture->currency !== 'INR' || $capture->amount_refunded !== 0) {
+            throw new DomainException('CAPTURE_MISMATCH', 409);
+        }
+
+        return $capture->refund(['amount' => $amount, 'speed' => 'normal', 'receipt' => $reference])->toArray();
+    }
+
+    public function refunds(string $payment): array
+    {
+        return $this->client()->payment->fetch($payment)->fetchMultipleRefund(['count' => 100])->toArray()['items'];
+    }
 }

@@ -90,6 +90,71 @@ function raceWebhooks(int $port, array $row, string $secret, string $order): voi
 }
 
 $db = db_connect();
+if (($argv[2] ?? '') === 'cancel-fixture') {
+    $fixture = $db->table('consultations c')->select('c.*')->join('payments p', 'p.consultation_id=c.id')
+        ->where('c.reference', $argv[3])->like('p.order_id', 'order_fixture', 'after')->get()->getRowArray();
+    requireCheck((bool) $fixture, 'Expected a synthetic order.');
+    $gateway = new class extends \App\Services\RazorpayGateway {
+        public function refund(string $payment, int $amount, string $reference): array
+        {
+            echo "refund-call\n";
+
+            return ['id' => 'rfnd_' . $reference, 'amount' => $amount, 'currency' => 'INR',
+                'payment_id' => $payment, 'status' => 'processed'];
+        }
+    };
+    try {
+        (new \App\Services\CancellationService($gateway))->cancel($fixture['patient_id'], $fixture['reference'], 'FULL');
+        echo "cancelled\n";
+    } catch (DomainException $e) {
+        echo $e->getMessage() . "\n";
+    }
+    exit;
+}
+
+function raceCancellations(array $row): void
+{
+    $db = db_connect();
+    $children = [];
+    requireCheck($db->transBegin(), 'Cannot lock cancellation fixture.');
+    try {
+        $db->query('SELECT id FROM availability_slots WHERE id = ? FOR UPDATE', [$row['slot_id']]);
+        for ($i = 0; $i < 2; $i++) {
+            $proc = proc_open([PHP_BINARY, __FILE__, '--local-mysql', 'cancel-fixture', $row['reference']],
+                [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes);
+            requireCheck(is_resource($proc), 'Cannot start cancellation worker.');
+            $children[] = [$proc, $pipes[1]];
+        }
+        $timeout = microtime(true) + 12;
+        do {
+            usleep(50000);
+            $waiting = 0;
+            foreach ($db->query('SHOW FULL PROCESSLIST')->getResultArray() as $process) {
+                $sql = $process['Info'] ?? '';
+                if (str_contains($sql, 'availability_slots') && str_contains($sql, 'FOR UPDATE')) {
+                    $waiting++;
+                }
+            }
+        } while ($waiting < 2 && microtime(true) < $timeout);
+    } finally {
+        $db->transRollback();
+    }
+    $output = '';
+    foreach ($children as [$proc, $pipe]) {
+        $output .= stream_get_contents($pipe);
+        fclose($pipe);
+        proc_close($proc);
+    }
+    requireCheck($waiting === 2 && substr_count($output, 'refund-call') === 1
+        && substr_count($output, 'cancelled') === 1 && substr_count($output, 'CANCELLATION_CLOSED') === 1,
+        'Expected one refund call, one cancellation and one rejection. ' . $output);
+    requireCheck($db->table('cancellations')->where(['consultation_id' => $row['id'], 'status' => 'PROCESSED'])
+        ->countAllResults() === 1, 'Refund missing.');
+    requireCheck($db->table('availability_slots')->where(['id' => $row['slot_id'], 'status' => 'available'])
+        ->countAllResults() === 1, 'Cancelled slot still occupied.');
+    echo "Two competing cancellations, one simulated refund, slot released.\n";
+}
+
 $orders = [];
 $secret = 'test_' . bin2hex(random_bytes(24));
 putenv("RAZORPAY_WEBHOOK_SECRET=$secret");
@@ -165,6 +230,7 @@ try {
         echo "Slot $id: two workers waiting, HTTP 201/409, one ten-minute hold.\n";
         $orders[] = $order = 'order_fixture' . bin2hex(random_bytes(16));
         raceWebhooks($port, $rows[0], $secret, $order);
+        raceCancellations($rows[0]);
     }
     $passed = true;
 } catch (Throwable $e) {
@@ -175,6 +241,11 @@ try {
         proc_close($process);
     }
     if ($orders) {
+        $fixtures = array_column($db->table('payments')->whereIn('order_id', $orders)->get()->getResultArray(), 'consultation_id');
+        if ($fixtures) {
+            $db->table('audit_logs')->whereIn('consultation_id', $fixtures)->delete();
+            $db->table('cancellations')->whereIn('consultation_id', $fixtures)->delete();
+        }
         $db->table('payment_events')->whereIn('object_id', array_map(fn ($id) => 'pay_' . $id, $orders))->delete();
         $db->table('payments')->whereIn('order_id', $orders)->delete();
     }

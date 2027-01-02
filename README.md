@@ -62,7 +62,7 @@ docker compose run --rm --no-deps app composer install --working-dir=backend
 docker compose up -d app db mailpit
 docker compose ps
 docker compose exec app php backend/spark migrate
-docker compose up -d booking-expiry
+docker compose up -d booking-expiry refund-sync
 docker compose exec app php backend/spark migrate:status
 docker compose exec app php backend/spark db:seed UserSeeder
 docker compose exec app php backend/spark db:seed DoctorSeeder
@@ -139,7 +139,7 @@ For an existing checkout with dependencies installed, start the app and database
 ```powershell
 docker compose up -d --build app db
 docker compose exec app php backend/spark migrate
-docker compose up -d booking-expiry
+docker compose up -d booking-expiry refund-sync
 ```
 
 Patients can view their holds at `/patient/appointments`. Doctors see appointments for their own slots at `/doctor/appointments`. Only slots at least ten minutes away are offered, so the entire hold fits before the consultation. The server records the doctor's current fee and currency when the hold starts.
@@ -176,10 +176,10 @@ docker compose exec app php backend/spark migrate
    RAZORPAY_KEY_SECRET = ...
    RAZORPAY_WEBHOOK_SECRET = ...
    ```
-2. Register an HTTPS endpoint for `/api/v1/webhooks/razorpay` in test mode with that webhook secret. Subscribe to `payment.captured`, `order.paid` and `payment.failed`. For local testing, forward only the webhook path through a secure tunnel. Preserve the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`.
+2. Register an HTTPS endpoint for `/api/v1/webhooks/razorpay` in test mode with that webhook secret. Subscribe to `payment.captured`, `order.paid`, `payment.failed`, `refund.created`, `refund.processed` and `refund.failed`. For local testing, forward only the webhook path through a secure tunnel. Preserve the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`.
 3. Hold a slot as a patient and choose **Pay with Razorpay (test)**. Use the [Razorpay test payment options](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/). A failed attempt can reuse the same order until the hold expires.
 4. Check the patient and doctor appointment lists. A signed webhook can confirm a capture independently. After verifying a checkout signature, the server also fetches the payment from Razorpay in case delivery is delayed. Both paths require a captured payment matching the order, fee in paise and INR currency before the hold expires. Duplicate events and older failures cannot reverse a confirmation. Check payment_events separately to verify webhook delivery.
-5. Run `docker compose exec app php backend/spark payments:reconcile` to compare local payments with Razorpay orders. The command reports discrepancies with a nonzero exit and makes no changes. Investigate missing order IDs, `REVIEW` payments and `MISMATCH` or `UNMATCHED` events in the dashboard. Expiry closes checkout locally. A late capture requires manual review and cannot take another patient's slot. Refund automation is pending.
+5. Run `docker compose exec app php backend/spark payments:reconcile` to compare local payments with Razorpay orders. The command reports discrepancies with a nonzero exit and makes no changes. Investigate missing order IDs, `REVIEW` payments and `MISMATCH` or `UNMATCHED` events in the dashboard. Expiry closes checkout locally. A late capture requires manual review and cannot take another patient's slot.
 
 | Endpoint | Contract |
 | --- | --- |
@@ -188,6 +188,37 @@ docker compose exec app php backend/spark migrate
 | POST `/api/v1/webhooks/razorpay` | Raw signed event. One log entry per verified event ID. |
 
 Invalid signatures return 400. Missing authentication returns 401, wrong roles 403, inaccessible bookings 404, closed checkout 409, unexpected checkout fields 422, throttling 429 and unavailable gateway configuration 503.
+
+## Cancellation and refunds
+
+For an existing installation with the app and database running, apply the migration before starting the worker.
+
+```powershell
+docker compose exec app php backend/spark migrate
+docker compose up -d --no-deps refund-sync
+```
+
+In **My appointments**, expand **Cancel appointment** and review the amount before submitting. Only the owning patient can cancel a future confirmed appointment. The server checks UTC time again under a slot lock. If the policy changed while the form was open, review the updated terms before retrying.
+
+| Time remaining at cancellation | Policy | Result |
+| --- | --- | --- |
+| At least 24 hours | `FULL` | Request the entire captured INR amount |
+| Less than 24 hours, before start | `NONE` | Release slot with no refund |
+| At or after start | null | Cancellation closed |
+
+The JWT booking list and detail endpoints include `cancellation_policy`. Send that exact value to `POST /api/v1/bookings/{booking_reference}/cancel` with a patient bearer token and application/json, for example `{"policy":"FULL"}`. The server calculates eligibility and amount. Invalid input returns 422, a different patient's reference returns 404 and stale terms or repeated cancellation return 409. A 200 means cancellation was accepted. Inspect `refund_status` separately.
+
+Cancellation releases the slot immediately. An eligible consultation moves from `CONFIRMED` to `CANCELLED` and then `REFUNDED` when Razorpay reports processing complete. The original payment remains a successful capture. `GET /api/v1/payments/{booking_reference}` includes the refund ID, status and amount in paise. The cancellations table retains one decision per booking and audit_logs records the actor, source and state changes.
+
+The refund-sync worker checks existing Razorpay refunds approximately every minute, including when webhook delivery is unavailable. Refresh the page to see changes. For manual checks, run
+
+```powershell
+docker compose exec app php backend/spark refunds:sync
+docker compose exec app php backend/spark payments:reconcile
+docker compose logs --tail 15 refund-sync
+```
+
+Sync updates local records and returns a nonzero exit if refunds remain unresolved. Reconciliation only reports differences. Neither command issues refunds. For a persistent `REQUESTED`, `REVIEW` or `FAILED` result, check the payment and refund IDs in Razorpay before taking manual action. A lost response can mean Razorpay already accepted the request. Repeated cancellation requests never submit another refund.
 
 ## Admin user management
 
@@ -232,7 +263,7 @@ The SQLite tests cover rotation, replay, logout, session isolation, expiry, acco
 
 ### Check booking concurrency
 
-Run this only on the migrated local development database. Two HTTP workers compete for one locked slot. The script verifies one 201, one 409 and one matching ten-minute hold. It sends duplicate signed synthetic Razorpay events to the workers, checks for a single confirmation and removes its temporary records. PHPUnit uses a local gateway double. Neither test moves money.
+Run this only on the migrated local development database. Two HTTP workers compete for one locked slot. The script verifies one 201, one 409 and one matching ten-minute hold. It sends duplicate signed synthetic Razorpay events to the workers, checks for a single confirmation, then races two cancellation workers with a simulated refund gateway. It checks for a single refund call and slot release before removing its temporary records. PHPUnit uses a local gateway double. Neither test moves money.
 
 ```powershell
 docker compose exec -T -w /workspace/backend app php tests/integration/booking_race.php --local-mysql
