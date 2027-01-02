@@ -176,6 +176,7 @@ $routes->post(
 $routes->group('api/v1', [
     'namespace' => 'App\Controllers\Api\V1',
 ], static function ($routes) {
+    $routes->get('mcp/session', 'McpController::session', ['filter' => 'apiAuth:patient']);
     $routes->post('mcp', 'McpController::dispatch', ['filter' => 'apiAuth:patient']);
 
     // Login.

@@ -7,6 +7,11 @@ use App\Services\Assistant\Tools;
 
 final class McpController extends BaseController
 {
+    public function session()
+    {
+        return $this->response->setHeader('Cache-Control', 'no-store')->setJSON(['authenticated' => true]);
+    }
+
     public function dispatch()
     {
         $user = service('jwtService')->getCurrentUser();
@@ -17,7 +22,9 @@ final class McpController extends BaseController
         $outcome = 'invalid';
         $body = $this->request->getBody();
         try {
-            if (!service('throttler')->check('mcp_' . $id, 30, 60)) {
+            $key = hash('sha256', trim(substr(trim($this->request->getHeaderLine('Authorization')), 6)));
+            if (!service('throttler')->check('mcp_token_' . $key, 30, 60)
+                || !service('throttler')->check('mcp_' . $id, 30, 60)) {
                 $outcome = 'limited';
                 return $response->setStatusCode(429)->setJSON(['error' => 'Rate limited']);
             }
