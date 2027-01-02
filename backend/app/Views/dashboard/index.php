@@ -205,6 +205,9 @@
 
                             <?php elseif ($role === 'admin' && $feature['title'] === 'Reports'): ?>
                                 <a href="<?= esc(site_url('admin/reports'), 'attr') ?>" class="btn btn-outline-success">View reports</a>
+                                <a href="<?= esc(site_url('admin/assistant'), 'attr') ?>" class="btn btn-outline-success">AI usage</a>
+                            <?php elseif ($role === 'patient' && $feature['title'] === 'AI Assistant'): ?>
+                                <a href="<?= esc(site_url('patient/assistant'), 'attr') ?>" class="btn btn-outline-success">Open assistant</a>
                             <?php elseif ($role === 'doctor' && $feature['title'] === 'Availability'): ?>
                                 <a href="<?= esc(site_url('doctor/availability'), 'attr') ?>" class="btn btn-outline-success">Manage availability</a>
                             <?php elseif ($role === 'patient' && $feature['title'] === 'Find a Doctor'): ?>

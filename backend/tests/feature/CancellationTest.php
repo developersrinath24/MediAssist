@@ -79,6 +79,18 @@ final class CancellationTest extends CIUnitTestCase
         Time::setTestNow(gmdate('Y-m-d H:i:s', $this->start - $seconds), 'UTC');
     }
 
+    public function testAssistantRequiresConsentBeforeRefund(): void
+    {
+        $tools = new \App\Services\Assistant\Tools();
+        $action = $tools->propose($this->patient, 'cancel', $this->reference);
+        self::assertStringContainsString('Full refund', $action['label']);
+        self::assertSame(0, $this->gateway->calls);
+        $tools->decide($this->patient, $action['token'], 'approve');
+        self::assertSame(1, $this->gateway->calls);
+        $this->expectExceptionMessage('EXPIRED');
+        $tools->decide($this->patient, $action['token'], 'approve');
+    }
+
     public function testExactlyOneDayAndDuplicateRequest(): void
     {
         $this->api('patient')->post($this->url, ['policy' => 'FULL'])->assertStatus(200);

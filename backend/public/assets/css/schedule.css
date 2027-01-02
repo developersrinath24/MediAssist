@@ -59,3 +59,32 @@ legend { font-weight: 600; margin-bottom: 8px; }
 .cancel summary { cursor: pointer; color: #95352e; font-weight: 600; }
 .cancel button { background: #95352e; color: white; white-space: normal; }
 .cancel button:hover { background: #762922; }
+
+.care { background: linear-gradient(#e1f2ef, #f5f8fa 540px) fixed; min-height: 100vh; }
+.care main { max-width: 940px; }
+.care .hero { background: radial-gradient(circle at 88% 150%, #309d8844 30%, transparent 30.2%), linear-gradient(110deg,#103b46,#096d63); color: white; border-radius: 24px; padding: clamp(22px,4vw,40px); }
+.care .hero a, .care .zone { color: #dbfff6; }
+.steps { display: flex; flex-wrap: wrap; gap: 12px 28px; width: 100%; padding: 20px 0 0; border-top: 1px solid #ffffff40; margin: 10px 0 0; list-style: none; counter-reset: step; }
+.steps li::before { counter-increment: step; content: counter(step); display:inline-grid; place-items:center; background:#ffffff22; border-radius:50%; width:28px; height:28px; margin-right:9px; }
+.steps li:first-child::before { background: #acf2ce; color:#103b46; }
+.care section { box-shadow: 0 8px 24px #193c4008; border-color:#dce8e8; }
+.week { display:grid; gap:clamp(3px,1vw,12px); grid-template-columns:repeat(7,1fr); }
+.week a { background:white; border-radius:14px; text-align:center; text-decoration:none; padding:12px 0; font-size:.8rem; border:1px solid #d6e6e2; }
+.week strong { display:block; font-size:1.4rem; }
+.week a:hover, .week [aria-current], .pending_payment form button { color:white; background:#076b62; }
+.avatar { display:inline-grid; place-items:center; width:48px; height:48px; background:#dcf4ef; border-radius:50%; margin-right:12px; color:#06625a; }
+.profile:nth-child(even) .avatar { background:#e9eaff; color:#484688; }
+.profile b, .soon { color:#075f58; font-size:.95rem; }
+.profile fieldset { border-top:1px solid #e6efee; padding-top:10px; }
+.profile legend { float:left; width:100%; }
+.profile:has(:checked) { border-color:#088678; box-shadow:0 8px 24px #08867815; }
+.profile .choice input:checked + span::before { content:'✓ '; }
+.pending_payment { border-left:5px solid #d49332; }
+.pending_payment .booking-state, .pending_payment .notice { color:#7b4800; background:#fff4da; }
+.expired .booking-state, .cancelled .booking-state { background:#edf0f3; color:#506070; }
+.pending_payment form button:hover { background:#103b46; }
+@media(max-width:540px) {
+    .steps { display:grid; font-size:.9rem; }
+    .care .reserve { max-width:none; }
+    .care .choice { text-align:center; }
+}
