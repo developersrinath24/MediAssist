@@ -51,6 +51,10 @@ final class AssistantController extends BaseController
             $key = "chat_$user";
             $history = session($key) ?? [];
             $result = (new Agent())->chat($user, $text, $history);
+            // Re-query document facts after a replacement or audience change.
+            if (isset($result['source'])) {
+                return $result;
+            }
             $history[] = ['role' => 'user', 'content' => Safety::redact($text)];
             $history[] = ['role' => 'assistant', 'content' => Safety::redact($result['reply'])];
             while (count($history) > 8 || strlen(json_encode($history)) > 4000) {

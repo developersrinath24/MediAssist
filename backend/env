@@ -92,6 +92,8 @@ JWT_REFRESH_TTL = 604800
 
 # Optional patient assistant providers (server only)
 OPENAI_API_KEY = ''
+GEMINI_API_KEY = ''
+GEMINI_RAG_ENABLED = false
 AI_DAILY_TOKENS = 50000
 ELEVENLABS_API_KEY = ''
 ELEVENLABS_AGENT_ID = ''
