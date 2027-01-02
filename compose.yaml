@@ -1,4 +1,9 @@
 services:
+  mcp:
+    profiles: [tools]
+    build: ./mcp
+    environment:
+      MEDIASSIST_TOKEN:
   rag:
     networks: [retrieval]
     build: ./rag

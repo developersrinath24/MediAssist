@@ -41,6 +41,9 @@ final class AssistantController extends BaseController
     {
         return $this->respond(function ($user) {
             $text = $this->field('message');
+            if (preg_match('/^review ([a-f0-9]{48})$/D', $text, $match)) {
+                return ['reply' => 'Review this request before approving.', 'action' => (new Tools())->review($user, $match[1])];
+            }
             if ($stop = Safety::guard($text)) {
                 return ['reply' => $stop];
             }
@@ -93,6 +96,7 @@ final class AssistantController extends BaseController
             ->groupBy('day')->orderBy('day', 'DESC')->get()->getResultArray();
         $sessions = $db->table('voice_sessions')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray();
 
-        return view('assistant/admin', compact('days', 'sessions'));
+        $audit = $db->table('mcp_audit')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray();
+        return view('assistant/admin', compact('days', 'sessions', 'audit'));
     }
 }

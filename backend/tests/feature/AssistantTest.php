@@ -12,6 +12,39 @@ final class AssistantTest extends CIUnitTestCase
         return $this->withSession(['user_id' => $this->accounts[$role]['id'], 'session_version' => 1, 'last_activity' => time()]);
     }
 
+    public function testMcpOwnershipAndValidation(): void
+    {
+        $path = 'api/v1/mcp';
+        $this->post($path)->assertStatus(401);
+        $this->api('doctor')->post($path)->assertStatus(403);
+        $request = ['name' => 'get_consultation_status', 'arguments' => ['reference' => $this->hold()['reference']]];
+        $this->api('second')->post($path, $request)->assertStatus(422);
+        $this->api('patient')->post($path, $request)->assertStatus(200);
+        $request['arguments']['user_id'] = 1;
+        $this->api('patient')->post($path, $request)->assertStatus(422);
+        $this->seeInDatabase('mcp_audit', ['user_id' => $this->accounts['second']['id'], 'outcome' => 'invalid']);
+    }
+
+    public function testMcpProposalRequiresPatientReview(): void
+    {
+        $path = 'api/v1/mcp';
+        $result = $this->api('patient')->post($path, ['name' => 'create_booking_request',
+            'arguments' => ['slot_id' => $this->slot]]);
+        $result->assertStatus(200);
+        $proposal = json_decode($result->getJSON(), true)['result'];
+        self::assertTrue($proposal['pending']);
+        $token = substr($proposal['instruction'], -48);
+        $tools = new Tools();
+        $user = $this->accounts['patient']['id'];
+        self::assertEmpty($tools->upcoming($user));
+        self::assertSame($proposal['review'], $tools->review($user, $token)['label']);
+        $this->api('patient')->post($path, ['name' => 'approve', 'arguments' => ['token' => $token]])->assertStatus(422);
+        $tools->decide($user, $token, 'reject');
+        self::assertEmpty($tools->upcoming($user));
+        $this->expectExceptionMessage('EXPIRED');
+        $tools->review($user, $token);
+    }
+
     public function testPagesAndAccess(): void
     {
         $this->asRole('patient')->get('patient/doctors')->assertSee('Next opening');
@@ -43,7 +76,7 @@ final class AssistantTest extends CIUnitTestCase
         $user = $this->accounts['patient']['id'];
         $n = 0;
         $agent = new Agent(function ($request) use (&$n) {
-            self::assertCount(6, $request['tools']);
+            self::assertCount(7, $request['tools']);
             if (!$n++) {
                 return [503, []];
             }
