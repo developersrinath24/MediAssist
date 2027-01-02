@@ -1,0 +1,70 @@
+name: MediAssist CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Compose and MCP server imports
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker build -t mediassist-mcp-ci ./mcp
+          docker run --rm mediassist-mcp-ci python -c 'import server, check'
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the project PHP image
+        run: docker build -t mediassist-ci .
+      - name: Install locked dependencies and run PHPUnit
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace/backend mediassist-ci sh -ec '
+            composer install --no-interaction --prefer-dist --no-progress
+            vendor/bin/phpunit --no-coverage
+          '
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build assets and check voice controls
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          node --test voice.test.mjs
+
+  knowledge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the retrieval service
+        run: docker build -t mediassist-knowledge-ci ./rag
+      - name: Test ingestion and evaluate the golden set
+        run: docker run --rm mediassist-knowledge-ci sh -ec 'python -m unittest -v && python evaluate.py'

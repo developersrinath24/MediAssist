@@ -1,5 +1,11 @@
 # MediAssist
 
+## Continuous integration
+
+[MediAssist CI](.github/workflows/ci.yml) runs on pull requests, pushes to main and manual dispatch. The PHP job installs locked dependencies and runs PHPUnit with SQLite. The frontend job builds the ElevenLabs bundle and runs voice control tests. The retrieval job downloads the embedding model and runs ingestion tests and the golden set. The MCP job validates Compose and imports the server and client without starting a patient session.
+
+These checks use disposable runners without provider credentials. The MySQL concurrency demo and live provider checks run separately. For submission evidence, open the PR checks and capture the completed GitHub Actions run with its commit and job results.
+
 See the [architecture diagram and threat model](docs/ARCHITECTURE.md) for the request paths, access controls, background jobs and deployment limits.
 
 ## Part D — MCP server
