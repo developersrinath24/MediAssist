@@ -21,6 +21,7 @@ final class Tools
             'list_available_slots' => ['date' => ['type' => 'string', 'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$']],
             'get_my_consultations' => [],
             'get_consultation_status' => $ref,
+            'get_payment_status' => $ref,
             'create_booking_request' => ['slot_id' => ['type' => 'integer', 'minimum' => 1]],
             'cancel_consultation' => $ref,
             'search_knowledge_base' => ['query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200]],
@@ -68,6 +69,9 @@ final class Tools
                 ], $rows);
             case 'get_my_consultations':
                 return $this->upcoming($user);
+            case 'get_payment_status':
+                return array_intersect_key((new \App\Services\PaymentService())->status($user, $args['reference']),
+                    array_flip(['status', 'amount', 'currency', 'refund_status']));
             case 'get_consultation_status':
                 return array_intersect_key((new BookingService())->find($user, 'patient', $args['reference']),
                     array_flip(['reference', 'status', 'start_time', 'cancellation_policy', 'refund_status']));
@@ -119,6 +123,22 @@ final class Tools
         ]);
 
         return ['label' => $label, 'token' => $token];
+    }
+
+    public function review(int $user, string $token): array
+    {
+        $row = db_connect()->table('assistant_actions')->where(['user_id' => $user,
+            'token_hash' => hash('sha256', $token), 'status' => 'pending'])
+            ->where('expires_at >', gmdate('Y-m-d H:i:s'))->get()->getRowArray();
+        if (!$row) {
+            throw new DomainException('EXPIRED');
+        }
+        [$label] = $this->details($user, $row['kind'], $row['target']);
+        if (!hash_equals($row['snapshot'], hash('sha256', $label))) {
+            throw new DomainException('EXPIRED');
+        }
+
+        return compact('label', 'token');
     }
 
     public function decide(int $user, string $token, string $choice): string

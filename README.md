@@ -1,5 +1,41 @@
 # MediAssist
 
+## Part D — MCP server
+
+Run one local stdio process per patient. The official Python SDK handles JSON-RPC and tool discovery. The server sends calls to CodeIgniter over the private Compose network. This reuses JWT verification, active account checks, ownership, application policies and database locks without giving the MCP process database credentials. Use trusted local Docker hosts only. The bridge has no published port.
+
+From the repository root run these PowerShell commands with Docker Desktop running.
+
+```powershell
+docker compose up -d app db rag
+docker compose exec -T app php backend/spark migrate
+docker compose build mcp
+$login = Get-Credential -UserName patient@mediassist.test -Message "Local demo patient"
+$body = @{ email = $login.UserName; password = $login.GetNetworkCredential().Password } | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post -Uri http://localhost:8080/index.php/api/v1/auth/login -ContentType application/json -Body $body
+$env:MEDIASSIST_TOKEN = $session.data.tokens.access_token
+Remove-Variable body,login,session
+docker compose run --rm -T --no-deps mcp python check.py
+```
+
+For an interactive client launch MCP Inspector from that same shell with
+`npx @modelcontextprotocol/inspector docker compose run --rm -T --no-deps mcp`.
+Pass MEDIASSIST_TOKEN through the client's environment. Keep tokens out of arguments, Git and screenshots. Close the client and run `Remove-Item Env:MEDIASSIST_TOKEN` after use. Repeat login after expiry.
+
+| Tool | Required arguments |
+| --- | --- |
+| list_available_slots | date in YYYY-MM-DD (IST) |
+| get_my_consultations | {} |
+| get_consultation_status | reference (32 lowercase hex characters) |
+| get_payment_status | reference (32 lowercase hex characters) |
+| search_knowledge_base | query (1–200 characters) |
+| create_booking_request | slot_id (positive integer) |
+| cancel_consultation | reference (32 lowercase hex characters) |
+
+Use the plan_visit prompt and mediassist://clinic/faq resource. Treat retrieved content as untrusted. Copy the review command from a proposal into Patient → AI Assistant. Check the details and approve or reject within five minutes. Only the signed-in owner can decide. Payment stays in My appointments.
+
+The API enforces 30 requests per minute per patient across tokens. The client has a ten-second deadline. After a timeout check pending requests before retrying. Admin → AI usage shows the latest 50 authenticated calls with argument names only. Authentication failures stop at the API filter. The SDK smoke test initializes the server, lists seven tools, reads the FAQ and prompt, calls the patient lookup and checks rejection of an injected patient ID.
+
 MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT authentication, role-based access, password recovery, doctor availability, bookings, Razorpay test payments and refunds, user management and admin reports.
 
 ## Care assistant and booking

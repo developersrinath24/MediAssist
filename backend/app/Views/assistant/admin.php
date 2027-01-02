@@ -10,6 +10,16 @@
 <td><?= round($row['latency']) ?> ms</td><td><?= round($row['errors'], 1) ?>%</td></tr>
 <?php endforeach ?></tbody></table></div>
 <?php if (!$days): ?><p>No model calls yet.</p><?php endif ?>
+<h2 class="h5 mt-5">MCP tool calls (UTC)</h2>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Time</th><th>Patient</th><th>Tool</th><th>Argument names</th><th>Result</th><th>Latency</th></tr></thead>
+<tbody>
+<?php foreach ($audit as $entry): ?>
+<tr><td><?= esc($entry['created_at']) ?></td><td>#<?= (int) $entry['user_id'] ?></td>
+<td><?= esc($entry['tool']) ?></td><td><?= esc($entry['arguments']) ?></td>
+<td><?= esc($entry['outcome']) ?></td><td><?= (int) $entry['latency_ms'] ?> ms</td></tr>
+<?php endforeach ?>
+</tbody></table></div>
 <h2 class="h5 mt-5">Recent voice sessions (UTC)</h2><p>Conversation IDs and optional transcripts are reported by the client.</p>
 <?php foreach ($sessions as $row): ?>
 <details class="bg-white p-3 border rounded text-break"><summary><?= esc($row['created_at']) ?> · Patient #<?= (int) $row['user_id'] ?> · <?= esc($row['status']) ?> · <?= (int) $row['duration_seconds'] ?> s</summary>
