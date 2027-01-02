@@ -67,4 +67,5 @@ async def demo(client, date, slot):
     print("PASS original consultation intact and proposed slot still available")
 
 
-asyncio.run(check())
+if __name__ == "__main__":
+    asyncio.run(check())
