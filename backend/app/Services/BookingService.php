@@ -127,7 +127,9 @@ final class BookingService
     {
         $query = $this->db->table('consultations c')
             ->select('c.reference, c.slot_id, c.status, c.fee, c.currency, c.hold_expires_at,
-                c.created_at, s.start_time, s.end_time, u.name AS doctor_name')
+                c.created_at, s.start_time, s.end_time, u.name AS doctor_name,
+                x.created_at AS cancelled_at, x.status AS refund_status, x.amount AS refund_amount')
+            ->join('cancellations x', 'x.consultation_id = c.id', 'left')
             ->join('availability_slots s', 's.id = c.slot_id')
             ->join('doctors d', 'd.id = s.doctor_id')
             ->join('users u', 'u.id = d.user_id');
@@ -144,6 +146,12 @@ final class BookingService
 
     private function present(array $row): array
     {
+        $row['cancellation_policy'] = $row['status'] === 'CONFIRMED'
+            ? CancellationService::policy($row['start_time'], self::now()) : null;
+        if ($row['cancelled_at'] !== null) {
+            $row['cancelled_at'] = str_replace(' ', 'T', $row['cancelled_at']) . 'Z';
+            $row['refund_amount'] = (int) $row['refund_amount'];
+        }
         // The deadline applies even between scheduler runs.
         if ($row['status'] === 'PENDING_PAYMENT' && $row['hold_expires_at'] <= gmdate('Y-m-d H:i:s', self::now())) {
             $row['status'] = 'EXPIRED';

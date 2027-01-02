@@ -55,3 +55,7 @@ legend { font-weight: 600; margin-bottom: 8px; }
     .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; padding: 10px; }
     .choice { display: block; margin: 8px 0; }
 }
+.cancel { margin: 1rem 0; }
+.cancel summary { cursor: pointer; color: #95352e; font-weight: 600; }
+.cancel button { background: #95352e; color: white; white-space: normal; }
+.cancel button:hover { background: #762922; }

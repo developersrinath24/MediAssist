@@ -19,6 +19,17 @@ services:
       - db
     restart: unless-stopped
     command: ["sh", "-c", "while true; do php backend/spark bookings:expire; sleep 10; done"]
+  refund-sync:
+    image: ${COMPOSE_PROJECT_NAME:-mediassist}-app
+    pull_policy: never
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    depends_on:
+      - app
+      - db
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do php backend/spark refunds:sync; sleep 60; done"]
   db:
     image: mysql:8.4
     environment:

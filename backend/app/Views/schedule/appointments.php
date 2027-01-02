@@ -51,6 +51,31 @@ $title = $doctor ? 'Patient appointments' : 'My appointments';
                     </form>
                 <?php endif ?>
             <?php endif ?>
+            <?php if (!$doctor && $booking['cancellation_policy']): ?>
+                <details class="cancel">
+                    <summary>Cancel appointment</summary>
+                    <p>This releases your slot immediately. Cancellations at least 24 hours before the start receive a full refund.</p>
+                    <form method="post" action="<?= esc(site_url('patient/appointments/' . $booking['reference'] . '/cancel'), 'attr') ?>">
+                        <?= csrf_field() ?>
+                        <button type="submit" name="policy" value="<?= esc($booking['cancellation_policy'], 'attr') ?>">
+                            <?= $booking['cancellation_policy'] === 'FULL'
+                                ? 'Cancel and request INR ' . esc($booking['fee']) . ' refund'
+                                : 'Cancel without a refund' ?>
+                        </button>
+                    </form>
+                </details>
+            <?php endif ?>
+            <?php if ($booking['cancelled_at']): ?>
+                <p>Cancelled <?= $local($booking['cancelled_at'])->format('j M Y, g:i A') ?> IST</p>
+                <?php if (!$doctor): ?>
+                    <p class="notice"><?= esc(match ($booking['refund_status']) {
+                        'NOT_ELIGIBLE' => 'No refund. The appointment was less than 24 hours away.',
+                        'PROCESSED' => 'Refund processed · INR ' . number_format($booking['refund_amount'] / 100, 2),
+                        'FAILED', 'REVIEW' => 'Refund needs review. Contact support with your appointment reference.',
+                        default => 'Refund pending · INR ' . number_format($booking['refund_amount'] / 100, 2),
+                    }) ?></p>
+                <?php endif ?>
+            <?php endif ?>
             <small>Reference <?= esc($booking['reference']) ?></small>
         </section>
     <?php endforeach ?>

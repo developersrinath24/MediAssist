@@ -37,12 +37,17 @@ final class PaymentService
     public function status(int $user, string $reference): array
     {
         $booking = $this->owned($user, $reference);
-        $row = $this->db->table('payments')->select('amount, currency, status')
-            ->where('consultation_id', $booking['id'])->get()->getRowArray();
+        $row = $this->db->table('payments p')->select('p.amount, p.currency, p.status,
+                x.status AS refund_status, x.amount AS refund_amount, x.refund_id')
+            ->join('cancellations x', 'x.payment_id = p.id', 'left')
+            ->where('p.consultation_id', $booking['id'])->get()->getRowArray();
         if (!$row) {
             throw new DomainException('PAYMENT_NOT_FOUND', 404);
         }
         $row['amount'] = (int) $row['amount'];
+        if ($row['refund_amount'] !== null) {
+            $row['refund_amount'] = (int) $row['refund_amount'];
+        }
 
         return $row;
     }
@@ -131,7 +136,9 @@ final class PaymentService
     {
         $after = 0;
         do {
-            $rows = $this->db->table('payments p')->select('p.*, c.reference, c.status AS booking_status')
+            $rows = $this->db->table('payments p')->select('p.*, c.reference, c.status AS booking_status,
+                    x.refund_id, x.status AS refund_status, x.amount AS refund_amount')
+                ->join('cancellations x', 'x.payment_id = p.id', 'left')
                 ->join('consultations c', 'c.id = p.consultation_id')->where('p.id >', $after)
                 ->orderBy('p.id')->limit(100)->get()->getResultArray();
             foreach ($rows as $row) {
@@ -151,8 +158,20 @@ final class PaymentService
                         || $order['currency'] !== $row['currency'] || $order['id'] !== $row['order_id']
                         || ($order['receipt'] ?? null) !== $row['reference']
                         || ($order['status'] === 'paid' && ($order['amount_paid'] !== (int) $row['amount']
-                            || !in_array($row['booking_status'], ['CONFIRMED', 'COMPLETED'], true)))) {
+                            || !in_array($row['booking_status'], ['CONFIRMED', 'COMPLETED', 'CANCELLED', 'REFUNDED'], true)))) {
                         yield "Payment $after mismatch, local {$row['status']}, Razorpay {$order['status']}";
+                    }
+                    if ($row['refund_status'] !== null) {
+                        $refunds = $this->gateway->refunds($row['payment_id']);
+                        $expectedCount = $row['refund_status'] === 'NOT_ELIGIBLE' ? 0 : 1;
+                        if (count($refunds) !== $expectedCount || ($expectedCount && (
+                            $refunds[0]['id'] !== $row['refund_id'] || $refunds[0]['amount'] !== (int) $row['refund_amount']
+                            || $refunds[0]['currency'] !== $row['currency'] || $refunds[0]['payment_id'] !== $row['payment_id']
+                            || strtoupper($refunds[0]['status']) !== $row['refund_status']
+                            || ($row['booking_status'] === 'REFUNDED') !== ($row['refund_status'] === 'PROCESSED')
+                        ))) {
+                            yield "Payment $after refund mismatch, local {$row['refund_status']}";
+                        }
                     }
                 } catch (\Throwable $e) {
                     yield "Payment $after could not be retrieved";
@@ -202,12 +221,13 @@ final class PaymentService
         }
         (new \Razorpay\Api\Utility())->verifyWebhookSignature($body, $signature, $secret);
         $event = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
-        $object = $event['payload']['payment']['entity'] ?? [];
+        $refund = in_array($event['event'] ?? null, ['refund.created', 'refund.processed', 'refund.failed'], true);
+        $object = $event['payload'][$refund ? 'refund' : 'payment']['entity'] ?? [];
         if (!preg_match('/^[a-zA-Z0-9_-]{1,128}$/D', $eventId) || !is_string($event['event'] ?? null)) {
             throw new DomainException('INVALID_EVENT', 400);
         }
 
-        $this->atomic(function () use ($event, $object, $eventId) {
+        $this->atomic(function () use ($event, $object, $eventId, $refund) {
             $this->db->table('payment_events')->ignore(true)->insert([
                 'event_id' => $eventId, 'event_type' => $event['event'], 'object_id' => $object['id'] ?? '',
                 'outcome' => 'IGNORED', 'created_at' => $this->now(),
@@ -220,8 +240,13 @@ final class PaymentService
                 'payment.failed' => 'FAILED',
                 default => null,
             };
-            if ($status) {
-                $result = $this->apply($object, $status);
+            if ($status || $refund) {
+                $result = match ($event['event']) {
+                    'refund.failed', 'refund.processed' => $event['event'] === 'refund.' . ($object['status'] ?? '')
+                        ? service('cancellations')->applyLocked($object, 'webhook') : 'MISMATCH',
+                    'refund.created' => service('cancellations')->applyLocked($object, 'webhook'),
+                    default => $this->apply($object, $status),
+                };
                 $this->db->table('payment_events')->where('event_id', $eventId)->update(['outcome' => $result]);
             }
         });
