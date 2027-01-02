@@ -1,0 +1,69 @@
+* { box-sizing:border-box }
+body { margin:0; background:#f1f7f6; color:#163635; font:15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+header { background:white; border-bottom:1px solid #dce8e6 }
+nav,main { width:min(1140px,94%); margin:auto }
+nav,.heading,.actions,.axis,.shortcuts { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+nav { padding:16px 0 }
+nav b { font-size:21px; color:#08776e; letter-spacing:-.6px }
+main { padding:30px 0 }
+a { color:#076861; font-weight:600; text-decoration:none }
+a:hover { text-decoration:underline }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(25px,4vw,33px); letter-spacing:-1px }
+h2,summary { font-size:18px; font-weight:650 }
+summary { cursor:pointer }
+p,small,.axis { font-size:14px; color:#516b69 }
+.heading,section,.metrics,.charts,aside { margin-bottom:18px }
+section,form { padding:20px; background:white; border:1px solid #dae7e5; border-radius:16px; min-width:0 }
+form { display:flex; flex-wrap:wrap; align-items:end; gap:16px }
+form a { line-height:42px }
+label { display:grid; gap:5px; font-weight:600; font-size:13px; min-width:0 }
+.doctor { flex:1 1 215px }
+input,select,button,.button { font:inherit; font-size:14px; background:white; color:inherit; padding:0 14px; min-width:0; height:42px; border-radius:9px; border:1px solid #bdd3d0 }
+input,select { width:100%; font-weight:400 }
+button,.button { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:#066961; font-weight:650 }
+button,.button:hover { background:#086d65; color:white; text-decoration:none; border-color:#086d65 }
+button:hover { background:#064e49 }
+.shortcuts { justify-content:flex-start; margin:10px 0 18px; gap:5px }
+.shortcuts a { padding:5px 11px; font-size:13px; border-radius:20px }
+.shortcuts [aria-current] { background:#d0ebe5 }
+.metrics,.charts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px }
+.metrics section,.charts section { margin:0 }
+.metrics section:last-child { background:#075f58; color:white }
+.metrics section:last-child small { color:#ceebe5 }
+.metrics h2 { font-size:15px }
+strong { display:block; font-size:clamp(24px,2.6vw,34px); letter-spacing:-1px; overflow-wrap:anywhere; margin:4px 0 }
+aside { background:#fff4da; color:#624116; padding:14px; border-radius:10px }
+.charts { grid-template-columns:1.6fr 1fr }
+.plot { height:162px; display:flex; align-items:end; margin:20px 0 6px; background:repeating-linear-gradient(to top,#e4eeec 0 1px,transparent 1px 25%) }
+.plot div { flex:1; height:100%; display:flex; justify-content:center; align-items:end }
+.plot i { display:block; width:76%; max-width:56px; border-radius:4px 4px 0 0; background:#13877a }
+.plot div:hover { background:#d6f4ee }
+.axis { font-size:12px }
+.outcome { display:grid; grid-template-columns:126px 1fr 40px; gap:8px; align-items:center; margin-top:14px; font-size:14px }
+.outcome b { text-align:right }
+meter { width:100%; border:0; height:15px }
+meter::-webkit-meter-bar { background:#edf3f2; border:0 }
+meter::-webkit-meter-optimum-value { background:#148577; border-radius:6px }
+.outcome:nth-of-type(5) meter::-webkit-meter-optimum-value { background:#bb671e }
+.scroll { overflow:auto; margin-top:14px; max-height:430px }
+table { width:100%; border-collapse:collapse; font-size:14px }
+th,td { padding:12px; text-align:right; border-bottom:1px solid #e3ecea }
+th:first-child { text-align:left; min-width:145px; overflow-wrap:anywhere }
+thead th { background:#eff6f5; position:sticky; top:0 }
+td:last-child { font-weight:700; color:#096a62 }
+@media(max-width:850px) {
+    .metrics { grid-template-columns:1fr 1fr }
+    .charts { grid-template-columns:1fr }
+}
+@media(max-width:600px) {
+    main { padding:18px 0 }
+    section,form { padding:14px }
+    form { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+    .doctor { grid-column:span 2 }
+    input,select { padding:0 5px }
+    .metrics { gap:8px }
+    small { font-size:12px }
+    .shortcuts a { padding:5px 6px }
+    form a { text-align:center }
+}

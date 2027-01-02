@@ -35,6 +35,10 @@ $routes->group('admin', [
         'DashboardController::admin'
     );
 
+    $routes->get('reports', 'Admin\ReportController::index');
+    $routes->get('reports/export/excel', 'Admin\ReportController::excel');
+    $routes->get('reports/export/pdf', 'Admin\ReportController::pdf');
+
     // User management
     $routes->get(
         'users',

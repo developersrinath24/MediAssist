@@ -1,6 +1,6 @@
 # MediAssist
 
-MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT API authentication, role-based dashboards, password recovery, admin user management with Excel and PDF exports, doctor schedules and appointment holds. Reports and the AI assistant remain placeholders.
+MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQL 8.4. It supports patient registration, browser sessions, JWT authentication, role-based access, password recovery, doctor availability, bookings, Razorpay test payments and refunds, user management and admin reports.
 
 ## Run locally with Docker Desktop
 
@@ -219,6 +219,19 @@ docker compose logs --tail 15 refund-sync
 ```
 
 Sync updates local records and returns a nonzero exit if refunds remain unresolved. Reconciliation only reports differences. Neither command issues refunds. For a persistent `REQUESTED`, `REVIEW` or `FAILED` result, check the payment and refund IDs in Razorpay before taking manual action. A lost response can mean Razorpay already accepted the request. Repeated cancellation requests never submit another refund.
+
+## Admin reports and analytics
+
+Sign in as an admin and choose **View reports** or open [Reports & analytics](http://localhost:8080/admin/reports). The dashboard and both exports require an active admin session. No additional migration, worker or credentials are required.
+
+- The default range covers the last 30 calendar days including today. Use Today, 7, 30 or 90 days, or select an inclusive range of up to 366 days. Dates use the booking creation time in India Standard Time. Filter by doctor or include all doctors.
+- Counts include all created bookings, including unpaid holds and expirations. A refunded booking counts as a cancellation and appears only in the Refunded status category. Daily results include days with no bookings.
+- Captured totals include successful INR payments. Net collected subtracts processed refunds. Pending refunds and payments under review appear separately. Later changes update the original booking date. These totals do not represent bank settlements or deduct fees and taxes.
+- Excel and PDF downloads use the applied filters. Reports contain doctor names and aggregate values without patient identities or payment identifiers. Excel includes Summary, Outcomes, Follow-up, Doctors and Daily sheets.
+
+The GET routes are `/admin/reports`, `/admin/reports/export/excel` and `/admin/reports/export/pdf`. All accept optional `from` and `to` (YYYY-MM-DD) and `doctor` (doctor profile ID) parameters. Invalid filters return HTTP 422.
+
+Run the focused tests with `docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverage --filter ReportTest`.
 
 ## Admin user management
 
