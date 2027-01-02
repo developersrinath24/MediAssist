@@ -74,6 +74,8 @@ const state = text => { el('state').textContent = text; };
 async function stop(call, status, message) {
     if (active !== call) return;
     active = null;
+    el('voice-text').hidden = true;
+    el('utterance').value = '';
     clearTimeout(call.timer);
     state(message);
     talk.disabled = mute.disabled = true;
@@ -82,7 +84,7 @@ async function stop(call, status, message) {
         if (call.reference) {
             const result = await post('voice/finish', {
                 reference: call.reference, status, conversation: call.id || '',
-                transcript: share.checked ? el('transcript').innerText.slice(0, 10000) : ''
+                transcript: call.share ? call.lines.join('\n').slice(0, 10000) : ''
             });
             if (!result.saved) throw new Error();
         }
@@ -95,6 +97,20 @@ async function stop(call, status, message) {
     }
 }
 
+function transcript(call, source, text) {
+    if (active !== call) return;
+    const entry = (source === 'user' ? 'You: ' : 'Assistant: ') + text;
+    call.lines.push(entry);
+    line(el('transcript'), entry);
+}
+el('voice-text').onsubmit = event => {
+    event.preventDefault();
+    const text = el('utterance').value.trim();
+    if (!text || !active?.session) return;
+    active.session.sendUserMessage(text);
+    transcript(active, 'user', text);
+    el('utterance').value = '';
+};
 mute.onclick = () => {
     active.muted = !active.muted;
     active.session.setMicMuted(active.muted);
@@ -102,7 +118,7 @@ mute.onclick = () => {
 };
 talk.onclick = async () => {
     if (active) return stop(active, 'ended', 'Conversation ended.');
-    const call = active = {};
+    const call = active = {lines: [], share: share.checked};
     talk.disabled = share.disabled = true;
     el('transcript').replaceChildren();
     state('Waiting for microphone permission…');
@@ -113,11 +129,18 @@ talk.onclick = async () => {
         if (active !== call) return;
         state('Connecting…');
         const data = await post('voice/start');
-        if (!data.signedUrl || active !== call) throw new Error();
         call.reference = data.reference;
+        if (active !== call) {
+            if (call.reference) await post('voice/finish', {reference: call.reference, status: 'timeout'});
+            return;
+        }
+        if (!data.signedUrl) return stop(call, 'failed', data.error || 'Voice service unavailable.');
         const suggest = id => {
+            if (active !== call) return 'Session ended';
             const link = el(id).cloneNode(true);
             link.removeAttribute('id');
+            link.target = '_blank';
+            link.rel = 'noopener';
             link.className = 'btn btn-light';
             line(el('transcript'), '').append(link);
             return 'Link displayed';
@@ -125,10 +148,11 @@ talk.onclick = async () => {
         call.session = await VoiceConversation.startSession({
             signedUrl: data.signedUrl, connectionType: 'websocket', dynamicVariables: data.dynamicVariables,
             clientTools: {open_booking_page: () => suggest('booking'), show_my_consultations: () => suggest('appointments')},
-            onMessage: ({source, message}) => {
-                if (active === call) line(el('transcript'), (source === 'user' ? 'You: ' : 'Assistant: ') + message);
+            onMessage: ({source, message}) => transcript(call, source, message),
+            onModeChange: ({mode}) => {
+                call.mode = mode;
+                if (active === call) state(mode === 'speaking' ? 'Speaking' : 'Listening');
             },
-            onModeChange: ({mode}) => { if (active === call) state(mode === 'speaking' ? 'Speaking' : 'Listening'); },
             onDisconnect: () => stop(call, 'disconnected', 'Voice disconnected. Start again to reconnect.'),
             onError: () => stop(call, 'failed', 'Voice connection failed.')
         });
@@ -138,7 +162,8 @@ talk.onclick = async () => {
         call.timer = setTimeout(() => stop(call, 'timeout', 'Five-minute session ended.'), 300000);
         talk.textContent = 'Stop voice';
         talk.disabled = mute.disabled = false;
-        state('Listening');
+        el('voice-text').hidden = false;
+        state(call.mode === 'speaking' ? 'Speaking' : 'Listening');
     } catch (error) {
         await stop(call, 'failed', error.name === 'NotAllowedError' ? 'Microphone access denied.' : 'Check your microphone and network.');
     }
