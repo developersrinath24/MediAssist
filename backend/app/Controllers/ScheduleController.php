@@ -54,11 +54,9 @@ final class ScheduleController extends BaseController
         $byDoctor = [];
         if ($doctors) {
             [$from, $to] = $data['range'];
-            $slots = (new AvailabilitySlotModel())->select('id, doctor_id, start_time, end_time')
+            $slots = (new AvailabilitySlotModel())->bookable()->select('id, doctor_id, start_time, end_time')
                 ->whereIn('doctor_id', array_column($doctors, 'id'))
                 ->where('start_time >=', $from)->where('start_time <', $to)
-                ->where('start_time >', gmdate('Y-m-d H:i:s'))
-                ->where('status', AvailabilitySlotModel::STATUS_AVAILABLE)
                 ->orderBy('start_time')->findAll();
             foreach ($slots as $slot) {
                 $byDoctor[$slot['doctor_id']][] = $slot;
