@@ -10,11 +10,9 @@ use Opis\JsonSchema\Validator;
 
 final class Tools
 {
-    public const FAQ = [
-        'Appointment holds' => 'Choose a time at least ten minutes away. A hold lasts ten minutes. Complete payment in My appointments to confirm.',
-        'Cancellation and refunds' => 'Cancel a confirmed appointment at least 24 hours before its start for a full refund. Later cancellations before the start receive no refund.',
-        'Payment status' => 'Use My appointments to check the payment status. Do not share card details or OTPs here. A captured payment is verified by the server.',
-    ];
+    public function __construct(private Knowledge $knowledge = new Knowledge())
+    {
+    }
 
     public static function schemas(): array
     {
@@ -74,18 +72,7 @@ final class Tools
                 return array_intersect_key((new BookingService())->find($user, 'patient', $args['reference']),
                     array_flip(['reference', 'status', 'start_time', 'cancellation_policy', 'refund_status']));
             case 'search_knowledge_base':
-                $words = preg_split('/\W+/', strtolower($args['query']));
-                $hits = [];
-                foreach (self::FAQ as $title => $body) {
-                    foreach ($words as $word) {
-                        if (strlen($word) >= 4 && str_contains(strtolower("$title $body"), $word)) {
-                            $hits[] = ['source' => $title, 'text' => $body];
-                            break;
-                        }
-                    }
-                }
-
-                return $hits;
+                return $this->knowledge->search($args['query']);
         }
         throw new DomainException('INVALID_OUTPUT');
     }

@@ -37,6 +37,9 @@ $routes->group('admin', [
 
     $routes->get('reports', 'Admin\ReportController::index');
     $routes->get('assistant', 'AssistantController::admin');
+    $routes->get('knowledge', 'Admin\KnowledgeController::index');
+    $routes->post('knowledge', 'Admin\KnowledgeController::save');
+    $routes->post('knowledge/(:segment)/delete', 'Admin\KnowledgeController::delete/$1');
     $routes->get('reports/export/excel', 'Admin\ReportController::excel');
     $routes->get('reports/export/pdf', 'Admin\ReportController::pdf');
 

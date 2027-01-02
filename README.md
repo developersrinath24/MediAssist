@@ -4,7 +4,7 @@ MediAssist is a consultation platform built with CodeIgniter 4, PHP 8.4 and MySQ
 
 ## Care assistant and booking
 
-Patients can browse a seven-day calendar, jump to a doctor's next opening and review payment deadlines in My appointments. Open **Patient → AI Assistant** for scheduling help. With no provider keys, local commands work without an LLM. Try `Slots YYYY-MM-DD`, `Book slot 12` with an actual slot ID, `My appointments`, `Status <reference>`, `Cancel <reference>` or `Refunds`. Times are IST. The knowledge tool searches three curated policy entries. It does not search clinical records or a vector database.
+Patients can browse a seven-day calendar, jump to a doctor's next opening and review payment deadlines in My appointments. Open **Patient → AI Assistant** for scheduling help. With no provider keys, local commands work without an LLM. Try `Slots YYYY-MM-DD`, `Book slot 12` with an actual slot ID, `My appointments`, `Status <reference>`, `Cancel <reference>` or `Refunds`. Times are IST. Policy questions search the approved document library.
 
 For an existing Docker installation, run these commands from the project root. Rebuild the assets after changing frontend dependencies or voice.js. The generated Bootstrap and SDK files are ignored by Git.
 
@@ -12,7 +12,30 @@ For an existing Docker installation, run these commands from the project root. R
 docker compose exec -T -w /workspace/backend app composer install
 docker compose exec app php backend/spark migrate
 docker compose run --rm -T assets
+docker compose up -d --build rag app
 ```
+
+### RAG knowledge base (assessment Part E)
+
+The first start downloads the English MiniLM embedding model and indexes [the fictional patient guide](rag/policies.md). Allow time for that download. Open **Admin → Knowledge base** and refresh to check uploaded, processing, indexed or failed status. Upload only approved fictional material. Choose Patient explicitly for chat. Staff-only files are excluded from patient retrieval. Try asking “What is the full refund cutoff?” in the patient assistant.
+
+The admin accepts text PDFs (up to 100 pages), DOCX, UTF-8 TXT and Markdown up to 2 MiB per file. Scans need OCR before upload. Replacement removes the old version before indexing. Replace a failed file with a readable copy. A SHA-256 uniqueness check rejects duplicate uploads. Deletion removes the original and its vectors. Run `docker compose exec app php backend/spark knowledge:refresh` to queue every current file again.
+
+CodeIgniter handles session roles, CSRF and upload limits. Only the app and the Python service join the retrieval network. The service has no published port and trusts that network. Keep it private. One background worker uses a SQLite queue and embedded Qdrant in the persistent knowledge volume. Run a single replica. Back up this volume separately from MySQL. No MySQL migration is needed. Restart the rag service after editing Python files.
+
+The worker splits by PDF page or text section, with windows of 110 words and 20 words of overlap. Short instructions get extra sentence vectors linked to their full paragraph. The search filters by role and checks the indexed version. It reranks 12 cosine candidates using keyword coverage and a capped repetition bonus so that policy terms help distinguish similar booking rules. It keeps up to three distinct passages above the relevance thresholds.
+
+Local mode quotes the first match with title, page or section and version. To enable Gemini for fictional data, set `GEMINI_API_KEY` and `GEMINI_RAG_ENABLED = true` in the ignored `backend/.env`. The [Gemini compatibility API](https://ai.google.dev/gemini-api/docs/openai) receives the redacted question and candidate texts. Gemini 3.1 Flash-Lite selects an evidence ID or abstains. The server renders the exact approved passage and citation. Invalid IDs and missing evidence yield “I don't know”. Provider outages fall back to local retrieval. Estimates use [Google's published text rates](https://ai.google.dev/gemini-api/docs/pricing) of $0.25 input and $1.50 output per million tokens. Gemini is separate from the OpenAI scheduling agent and ElevenLabs voice.
+
+### Repeatable evaluation
+
+```powershell
+docker compose exec -T rag python -m unittest -v
+docker compose exec -T rag python evaluate.py
+docker compose exec -T -w /workspace/backend app vendor/bin/phpunit --no-coverage
+```
+
+The [golden set](rag/evaluate.py) builds an isolated index. Local top-three hit rate was 12/12 (100%). The first cited passage included the expected answer for 12/12 supported questions. Three unsupported questions and two injection attempts returned no evidence, giving 17/17 grounded answers or correct abstentions and zero failures. This small regression set was used to tune retrieval. It does not measure general clinical accuracy or live Gemini performance.
 
 ### Enable external providers for fictional test accounts
 
